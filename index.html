@@ -89,6 +89,9 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 #countLabel{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 122px);transform:translateX(-50%);
  z-index:4;font-size:min(7vw,30px);font-weight:900;letter-spacing:.1em;text-align:center;pointer-events:none;
  text-shadow:0 0 18px currentColor;opacity:0;transition:opacity .2s;white-space:nowrap}
+#resultBar{width:100%;max-width:560px;display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 0 2px;flex-wrap:wrap}
+#resultBar .winner{font-size:19px;font-weight:900;letter-spacing:.06em;text-shadow:0 0 14px rgba(255,224,102,.75);white-space:nowrap}
+#resultBar .btn{padding:11px 16px;font-size:16px}
 #skipBtn{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 64px);z-index:6}
 #menu,#onlineMenu{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 #menu *,#onlineMenu *{touch-action:pan-y}
@@ -96,6 +99,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 #menu .footer,#onlineMenu .footer{padding-bottom:6px}
 .prow b{white-space:nowrap}
 #btnRulesClose{position:sticky;bottom:0}
+#resultPanel .row{position:sticky;bottom:0;background:rgba(10,13,38,.97);padding:8px 0 2px}
 #rulesPanel .card{padding:16px 20px 14px;max-height:94dvh}
 #rulesPanel .card p{font-size:14px;line-height:1.55;margin:6px 0}
 #rulesPanel .ptable{gap:5px;margin:8px 0}
@@ -130,7 +134,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.1</div>
+<div class="version">v1.2</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen">
@@ -193,7 +197,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     </div>
     <button class="btn small" id="btnOnlineBack">もどる</button>
   </div>
-  <div class="footer">あなたは青い光、相手は赤い光。黄色い光は星屑（どちらにも入りません）</div>
+  <div class="footer">あなたは青い光、相手は赤い光。黄色い光は中立色（スーパーラジアンで使えます）</div>
 </div>
 
 <!-- ゲーム -->
@@ -206,6 +210,12 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
   <div class="scores" id="scores"></div>
   <div id="boardWrap"><canvas id="board"></canvas></div>
   <div id="msg"></div>
+  <div id="resultBar" class="hidden">
+    <span class="winner" id="resultWinner"></span>
+    <button class="btn small" id="resultDetailBtn">結果の内訳</button>
+    <button class="btn small primary" id="resultRematchBtn">もう一度</button>
+    <button class="btn small" id="resultHomeBtn2">ホーム</button>
+  </div>
   <div class="controls" id="controls">
     <button class="iconbtn rotbtn" id="btnRotL" aria-label="左回転">↺</button>
     <canvas id="preview" width="172" height="156"></canvas>
@@ -224,13 +234,14 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると、その場で得点です。役が崩れると点も静かに戻ります。</p>
     <div class="ptable">
       <div class="prow"><span>✦ ラジアン<br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
+      <div class="prow"><span>✦ スーパーラジアン<br><small>2人対戦のみ。自分の色1つと中立色（黄）2つで放射状に集まる</small></span><b>3点</b></div>
       <div class="prow"><span>― ストレート<br><small>3つのダイアの鋭角がまっすぐ繋がる（4つ繋がると無効）</small></span><b>1点</b></div>
       <div class="prow"><span>⬡ セット<br><small>3つのダイアが集まって六角形になる</small></span><b>1点</b></div>
-      <div class="prow"><span>🪢 チェイン<br><small>ストレートとラジアン／セットがつながる</small></span><b>合計点</b></div>
+      <div class="prow"><span>🪢 チェイン<br><small>ストレートとラジアン／スーパーラジアン／セットがつながる</small></span><b>合計点</b></div>
       <div class="prow"><span>✦ チェインロープ<br><small>最後に一番長い一本道のダイア数を加点。分岐は長い方だけ</small></span><b>長さ分</b></div>
     </div>
     <p>マスをタップして置き場所を選び、↺↻で回して「置く」。もう一度同じマスをタップしても置けます。</p>
-    <p>2人では黄色は星屑。3人では3色すべて誰かの色です。</p>
+    <p>2人では黄色は中立色（星屑）。スーパーラジアンだけ黄色を使えます。3人では3色すべて誰かの色です。</p>
     <button class="btn primary" id="btnRulesClose" style="width:100%">とじる</button>
   </div>
 </div>
@@ -242,7 +253,8 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <div class="ptable" id="resultRows"></div>
     <p class="big" id="resultMsg"></p>
     <div class="row" style="margin-top:14px">
-      <button class="btn primary" id="rematchBtn" style="flex:1">もう一度</button>
+      <button class="btn primary" id="boardViewBtn" style="flex:1">盤面を見る</button>
+      <button class="btn" id="rematchBtn" style="flex:1">もう一度</button>
       <button class="btn" id="resultHomeBtn" style="flex:1">ホーム</button>
     </div>
   </div>
@@ -313,24 +325,36 @@ function allDias(moves){
 }
 const key2 = (x,y)=>Math.round(x*1000)+','+Math.round(y*1000);
 /* 得点パターン検出: SET 1 / RADIANCE 2 / STRAIGHT 1（4並び無効） */
-function findPatterns(moves){
+function findPatterns(moves, numPlayers){
   const dias = allDias(moves), pats = [];
   /* 頂点まわり */
   const byV = {};
   dias.forEach(d=>d.pts.forEach(p=>{ const k=key2(p[0],p[1]); (byV[k]=byV[k]||{x:p[0],y:p[1],list:[]}).list.push(d); }));
   Object.values(byV).forEach(v=>{
-    for (let col=0;col<3;col++){
-      const sel = v.list.filter(d=>d.color===col);
-      if (sel.length!==3) continue;
-      const dists = sel.map(d=>Math.hypot(d.cx-v.x,d.cy-v.y));
-      const angs = sel.map(d=>Math.atan2(d.cy-v.y,d.cx-v.x)).sort((a,b)=>a-b);
-      const gaps = [angs[1]-angs[0], angs[2]-angs[1], angs[0]+2*Math.PI-angs[2]];
-      const equal = gaps.every(g=>Math.abs(g-2*Math.PI/3)<0.01);
-      if (!equal) continue;
-      if (dists.every(d=>Math.abs(d-0.5)<0.01))
-        pats.push({color:col,type:'SET',pts:1,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
-      else if (dists.every(d=>Math.abs(d-SQ3/2)<0.01))
-        pats.push({color:col,type:'RADIANCE',pts:2,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
+    /* 頂点まわりの3つ組を全部見る。同じ頂点に他のダイアがあっても
+       形ができていれば数える（個数で門前払いしない） */
+    const list=v.list;
+    for (let i=0;i<list.length;i++) for (let j=i+1;j<list.length;j++) for (let k=j+1;k<list.length;k++){
+      const sel=[list[i],list[j],list[k]];
+      const dists=sel.map(d=>Math.hypot(d.cx-v.x,d.cy-v.y));
+      const near=dists.every(d=>Math.abs(d-0.5)<0.01);
+      const far=dists.every(d=>Math.abs(d-SQ3/2)<0.01);
+      if (!near&&!far) continue;
+      const angs=sel.map(d=>Math.atan2(d.cy-v.y,d.cx-v.x)).sort((a,b)=>a-b);
+      const gaps=[angs[1]-angs[0],angs[2]-angs[1],angs[0]+2*Math.PI-angs[2]];
+      if (!gaps.every(g=>Math.abs(g-2*Math.PI/3)<0.01)) continue;
+      const cols=sel.map(d=>d.color);
+      if (cols[0]===cols[1]&&cols[1]===cols[2]){
+        if (near) pats.push({color:cols[0],type:'SET',pts:1,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
+        else pats.push({color:cols[0],type:'RADIANCE',pts:2,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
+      }else if (far&&numPlayers===2){
+        /* スーパーラジアン（2人対戦のみ、2026-12-28 梅田さん追加）:
+           自分の色1つ＋中立色（黄）2つが放射状に集まる形で3点 */
+        const yellows=cols.filter(c=>c===2).length;
+        const own=cols.find(c=>c<2);
+        if (yellows===2&&own!==undefined&&cols.filter(c=>c===own).length===1)
+          pats.push({color:own,type:'SUPER_RADIANCE',pts:3,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
+      }
     }
   });
   /* ストレート: ひし形の鋭角（pts[1]・pts[3]）が3つまっすぐ繋がる並びだけ。
@@ -371,7 +395,7 @@ function findPatterns(moves){
   Object.values(comps).forEach(idxs=>{
     const types = idxs.map(i=>pats[i].type);
     const chain = idxs.length>1 && types.includes('STRAIGHT') &&
-      types.some(t=>t==='SET'||t==='RADIANCE');
+      types.some(t=>t==='SET'||t==='RADIANCE'||t==='SUPER_RADIANCE');
     let rope={pts:0,dias:[],verts:[]};
     if(chain){
       const ids=[...new Set(idxs.flatMap(i=>pats[i].dias))].sort((a,b)=>a-b);
@@ -419,13 +443,13 @@ function longestRopeRoute(dias, ids){
   return best;
 }
 /* 対局中の得点: 役の点だけ（ロープ長は最後まで伏せる） */
-function liveScoreColors(moves){
-  const {patterns} = findPatterns(moves);
+function liveScoreColors(moves, numPlayers){
+  const {patterns} = findPatterns(moves, numPlayers);
   const s=[0,0,0]; patterns.forEach(p=>s[p.color]+=p.pts); return s;
 }
 /* 最終得点: 役の点＋チェインごとのロープ長 */
-function scoreColors(moves){
-  const {patterns} = findPatterns(moves);
+function scoreColors(moves, numPlayers){
+  const {patterns} = findPatterns(moves, numPlayers);
   const s=[0,0,0], seen=new Set();
   patterns.forEach(p=>{
     s[p.color]+=p.pts;
@@ -434,8 +458,8 @@ function scoreColors(moves){
   return s;
 }
 /* CPU評価: 得点＋見込み（あと1つで揃う形） */
-function evaluate(moves){
-  const {dias,patterns} = findPatterns(moves);
+function evaluate(moves, numPlayers){
+  const {dias,patterns} = findPatterns(moves, numPlayers);
   const ev=[0,0,0], seenComp=new Set();
   patterns.forEach(p=>{
     ev[p.color]+=p.pts*10;
@@ -453,6 +477,22 @@ function evaluate(moves){
       if (Math.abs(gap-2*Math.PI/3)<0.01 &&
           ((Math.abs(d0-0.5)<0.01&&Math.abs(d1-0.5)<0.01)||
            (Math.abs(d0-SQ3/2)<0.01&&Math.abs(d1-SQ3/2)<0.01))) ev[col]+=2.2;
+    }
+    /* スーパーラジアン見込み（2人対戦のみ）: 自分の色1つ＋黄2つで3点。
+       黄2つが揃った形は次に自分の色を置けば完成するので両者に見込み、
+       自分の色＋黄の形は黄がもう1つ来れば完成するのでその色に見込み */
+    if (numPlayers===2){
+      const far=v.list.filter(d=>Math.abs(Math.hypot(d.cx-v.x,d.cy-v.y)-SQ3/2)<0.01);
+      const superDone=[0,1].map(col=>patterns.some(p=>p.type==='SUPER_RADIANCE'&&p.color===col&&
+        Math.abs(p.cx-v.x)<0.01&&Math.abs(p.cy-v.y)<0.01));
+      for (let i=0;i<far.length;i++) for (let j=i+1;j<far.length;j++){
+        const a=far[i], b=far[j];
+        const ang=Math.abs(Math.atan2(a.cy-v.y,a.cx-v.x)-Math.atan2(b.cy-v.y,b.cx-v.x));
+        if (Math.abs(Math.min(ang,2*Math.PI-ang)-2*Math.PI/3)>=0.01) continue;
+        if (a.color===2&&b.color===2){ if(!superDone[0])ev[0]+=2.8; if(!superDone[1])ev[1]+=2.8; }
+        else if (a.color===2&&b.color<2&&!superDone[b.color]) ev[b.color]+=1.8;
+        else if (b.color===2&&a.color<2&&!superDone[a.color]) ev[a.color]+=1.8;
+      }
     }
   });
   for (let col=0;col<3;col++){
@@ -484,7 +524,7 @@ function cpuChoose(moves, myColor, numPlayers, level, rng){
   const oppColors=[]; for(let c=0;c<numPlayers;c++) if(c!==myColor) oppColors.push(c);
   const value = ev => ev[myColor] - Math.max(...oppColors.map(c=>ev[c]))*0.92
                       - (numPlayers===2 ? ev[2]*0.12 : 0);
-  const cands = legalMoves(moves).map(m=>({m, v:value(evaluate(moves.concat([m])))+rng()*0.6}));
+  const cands = legalMoves(moves).map(m=>({m, v:value(evaluate(moves.concat([m]),numPlayers))+rng()*0.6}));
   cands.sort((a,b)=>b.v-a.v);
   if (level===0){
     const pool=cands.slice(0,Math.max(4,Math.floor(cands.length*0.45)));
@@ -498,7 +538,7 @@ function cpuChoose(moves, myColor, numPlayers, level, rng){
     const oppColor=(moves.length+1)%numPlayers;
     let worst=Infinity;
     legalMoves(next).forEach(om=>{
-      const ev=evaluate(next.concat([om]));
+      const ev=evaluate(next.concat([om]),numPlayers);
       const v=ev[myColor]-ev[oppColor]*0.92-(numPlayers===2?ev[2]*0.12:0);
       if (v<worst) worst=v;
     });
@@ -607,12 +647,12 @@ const AudioSys = {
   /* 置くA「クリスタル・シャリィイイン」(2026-12-28 音A+A) */
   placeA(){
     if(!this.ctx||!this.on) return;
-    this._shimmer(0.55,1800,5200,1.1,0.19,0.03,-0.25,0.25);
-    [[1,0.103],[2,0.045],[2.99,0.021],[4.16,0.010]]
+    this._shimmer(0.55,1800,5200,1.1,0.13,0.03,-0.25,0.25);
+    [[1,0.072],[2,0.032],[2.99,0.015],[4.16,0.007]]
       .forEach(([r,v])=>this._glide(784*r,1046.5*r,0.28,1.1,v,0,true));
     [1568,2093,2637].forEach((f,i)=>
-      this._glide(f,f,0.01,0.5,0.019,i%2?0.4:-0.4,true,0.06+0.07*i));
-    this._glide(196,196,0.01,0.25,0.034,0,false);
+      this._glide(f,f,0.01,0.5,0.013,i%2?0.4:-0.4,true,0.06+0.07*i));
+    this._glide(196,196,0.01,0.25,0.024,0,false);
   },
   /* 回転A「ウーシュ・シュン」dir:+1右/-1左 */
   rotateA(dir){
@@ -1055,12 +1095,12 @@ function isHumanTurn(){
   return turn===0;
 }
 let gameGen=0;
-const PAT_LABEL={RADIANCE:'✦ ラジアン',STRAIGHT:'― ストレート',SET:'⬡ セット'};
+const PAT_LABEL={RADIANCE:'✦ ラジアン',SUPER_RADIANCE:'✦ スーパーラジアン',STRAIGHT:'― ストレート',SET:'⬡ セット'};
 /* 盤面解析: 対局中得点（役だけ）と銀河レベル
    Lv1通常 / Lv2役1つに参加 / Lv3役2つ以上に参加（チェインの要） */
 function patternKey(p){ return p.color+':'+p.type+':'+p.dias.slice().sort((a,b)=>a-b).join(','); }
 function analyzeBoard(moves){
-  const {patterns}=findPatterns(moves);
+  const {patterns}=findPatterns(moves,game.numPlayers);
   const liveScores=[0,0,0], counts={};
   patterns.forEach(p=>{
     liveScores[p.color]+=p.pts;
@@ -1152,9 +1192,10 @@ function startGame(){
   game.animMove=-1; game.liveScores=[0,0,0]; game.levels={};
   game.count.scores=[0,0,0]; game.count.active=null; game.count.added=0;
   $('resultPanel').classList.add('hidden');
+  $('resultBar').classList.add('hidden');
   $('skipBtn').classList.add('hidden');
   $('controls').classList.remove('hidden');
-  show('game'); updateUI(); kickAnim();
+  show('game'); resizeBoard(); updateUI(); kickAnim();
   maybeCpu();
 }
 function updateUI(){
@@ -1267,7 +1308,7 @@ function startCounting(){
   if(game.phase!=='counting'||game.moves.length<18) return;
   clearEventFx();
   refreshBoardState();
-  const {patterns}=findPatterns(game.moves);
+  const {patterns}=findPatterns(game.moves,game.numPlayers);
   const seq=[], seen=new Set();
   patterns.forEach(p=>{
     if(!p.chain||p.color>=game.numPlayers||seen.has(p.comp)) return;
@@ -1280,6 +1321,7 @@ function startCounting(){
   game.count.scores=game.liveScores.slice(); game.count.active=null; game.count.added=0;
   $('controls').classList.add('hidden');
   if(seq.length) $('skipBtn').classList.remove('hidden');
+  resizeBoard();
   updateUI(); kickAnim();
   if(!seq.length){ finishCounting(); return; }
   nextCountGroup();
@@ -1340,7 +1382,7 @@ function showCountLabel(text,color){
 function hideCountLabel(){ $('countLabel').style.opacity=0; }
 $('skipBtn').onclick=()=>{
   clearCountTimers();
-  game.count.scores=scoreColors(game.moves);
+  game.count.scores=scoreColors(game.moves,game.numPlayers);
   game.count.active=null; hideCountLabel();
   finishCounting();
 };
@@ -1352,10 +1394,10 @@ function finishCounting(){
   hideCountLabel(); updateUI(); drawBoard();
   const names=playerNames(), scores=game.count.scores;
   const rows=$('resultRows'); rows.innerHTML='';
-  const {patterns}=findPatterns(game.moves);
+  const {patterns}=findPatterns(game.moves,game.numPlayers);
   for(let c=0;c<game.numPlayers;c++){
     const ps=patterns.filter(p=>p.color===c);
-    const detail=['RADIANCE','STRAIGHT','SET'].map(t=>{
+    const detail=['SUPER_RADIANCE','RADIANCE','STRAIGHT','SET'].map(t=>{
       const n=ps.filter(p=>p.type===t).length;
       return n?PAT_LABEL[t].slice(2)+'×'+n:null;
     }).filter(Boolean).join('・')||'模様なし';
@@ -1369,11 +1411,19 @@ function finishCounting(){
   }
   const top=Math.max(...scores.slice(0,game.numPlayers));
   const winners=[]; for(let c=0;c<game.numPlayers;c++) if(scores[c]===top) winners.push(names[c]);
-  $('resultMsg').textContent=winners.length>1?'引き分け！':winners[0]+'の勝ち！';
+  const winText=winners.length>1?'引き分け！':winners[0]+'の勝ち！';
+  $('resultMsg').textContent=winText;
+  $('resultWinner').textContent='🏆 '+winText;
   $('rematchBtn').textContent=mode==='online'?'もう一度（相手もOKで開始）':'もう一度';
+  $('resultRematchBtn').textContent=mode==='online'?'もう一度（相手もOK）':'もう一度';
+  /* 勝利後も盤面のまま確認できるよう、結果パネルは自動で開かず
+     盤の下の小さなバーだけ出す。内訳はボタンで開く（2026-12-28 梅田さん指示） */
+  $('controls').classList.add('hidden');
+  $('resultBar').classList.remove('hidden');
+  $('msg').textContent='盤面を確認できます';
   AudioSys.se('win');
-  const gen=gameGen;
-  setTimeout(()=>{ if(gen!==gameGen||game.phase!=='result') return; $('resultPanel').classList.remove('hidden'); AudioSys.stopBgm(); },650);
+  AudioSys.stopBgm();
+  resizeBoard(); updateUI(); drawBoard();
 }
 
 /* ================= メニュー ================= */
@@ -1407,6 +1457,7 @@ function goHome(){
   gameGen++;
   clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.ghostCell=null;
   $('resultPanel').classList.add('hidden'); $('skipBtn').classList.add('hidden');
+  $('resultBar').classList.add('hidden');
   $('controls').classList.remove('hidden');
   AudioSys.startBgm(); show('menu');
 }
@@ -1414,14 +1465,14 @@ $('btnHome').onclick=()=>{
   AudioSys.se('button');
   if(game.phase==='playing'||game.phase==='counting')
     askConfirm(mode==='online'?'対戦をやめて部屋を出る？':'対戦をやめる？',()=>{
-      if(mode==='online') leaveRoom(true);
+      if(mode==='online') leaveRoom(false);
       goHome();
     });
-  else { if(mode==='online') leaveRoom(true); goHome(); }
+  else { if(mode==='online') leaveRoom(false); goHome(); }
 };
 $('resultHomeBtn').onclick=()=>{
   AudioSys.se('button');
-  if(mode==='online') leaveRoom(true);
+  if(mode==='online') leaveRoom(false);
   goHome();
 };
 $('rematchBtn').onclick=()=>{
@@ -1429,6 +1480,10 @@ $('rematchBtn').onclick=()=>{
   if(mode==='online'){ netRematch(); return; }
   AudioSys.startBgm(); startGame();
 };
+$('resultDetailBtn').onclick=()=>{ AudioSys.se('button'); $('resultPanel').classList.remove('hidden'); };
+$('boardViewBtn').onclick=()=>{ AudioSys.se('button'); $('resultPanel').classList.add('hidden'); drawBoard(); };
+$('resultRematchBtn').onclick=()=>$('rematchBtn').onclick();
+$('resultHomeBtn2').onclick=()=>$('resultHomeBtn').onclick();
 /* スクロール・ズーム防止（入力欄は除く） */
 document.addEventListener('touchmove',e=>{
   if(e.target.closest&&e.target.closest('input,.card,#menu,#onlineMenu')) return;
@@ -1440,7 +1495,7 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ================= オンライン（Supabase Realtime） ================= */
 const SB_URL='https://dyclzavipuynrpaqaxje.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5Y2x6YXZpcHV5bnJwYXFheGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk2NzIsImV4cCI6MjExMTk2NTY3Mn0.GwrsPCGrNlZVSmiT2WVqwu2qpRjnQ5J7ogKU0xf4stQ';
-const RULE_VERSION=2; /* G: 対局中加点＋ロープ長加点 */
+const RULE_VERSION=3; /* スーパーラジアン追加（2人対戦のみ） */
 let NET=null, inviteParams=null;
 try{
   const q=new URLSearchParams(location.search);
