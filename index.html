@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>GALAXERTILE ― ヘキサタイル</title>
-<meta name="description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤。役はその場で加点、チェインロープの長さだけ最後に数える対戦ゲーム">
+<meta name="description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤。役はその場で加点、Chain Ropeの長さだけ最後に数える対戦ゲーム">
 <meta name="theme-color" content="#000106">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=16">
-<link rel="apple-touch-icon" href="icon-180.png?v=16">
+<link rel="manifest" href="manifest.webmanifest?v=18">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=18">
+<link rel="apple-touch-icon" href="icon-180.png?v=18">
 <meta property="og:title" content="GALAXERTILE ― ヘキサタイル">
 <meta property="og:description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤">
-<meta property="og:image" content="https://ryume793.github.io/HEXATILE/icon-512.png?v=16">
+<meta property="og:image" content="https://ryume793.github.io/HEXATILE/icon-512.png?v=18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GALAXERTILE">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -90,9 +90,16 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
  border-radius:999px;padding:10px 20px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;
  transition:opacity .25s;max-width:92vw;text-align:center}
 #toast.show{opacity:1}
-#countLabel{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 122px);transform:translateX(-50%);
- z-index:4;font-size:min(7vw,30px);font-weight:900;letter-spacing:.1em;text-align:center;pointer-events:none;
- text-shadow:0 0 18px currentColor;opacity:0;transition:opacity .2s;white-space:nowrap}
+#countLabel{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 116px);transform:translateX(-50%) rotate(-2deg);
+ z-index:4;font-size:min(9.5vw,40px);line-height:1.3;text-align:center;pointer-events:none;
+ opacity:0;transition:opacity .2s;white-space:nowrap;padding:0 14px}
+.yaku-name{font-family:"Snell Roundhand","Brush Script MT","Segoe Script","Apple Chancery",cursive;
+ font-weight:700;letter-spacing:.01em;
+ background:linear-gradient(100deg,#ffffff 5%,var(--yaku-color,#9fd0ff) 45%,#c9a7ff 80%,#ffffff 105%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 0 7px var(--yaku-color,rgba(140,190,255,.85))) drop-shadow(0 0 18px rgba(150,120,255,.45))}
+.prow .yaku-name{font-size:24px;line-height:1.15;--yaku-color:#9fd0ff}
+.prow .result-rope{font-size:20px;--yaku-color:#ffe9a3}
 #resultBar{width:100%;max-width:560px;display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 0 2px;flex-wrap:wrap}
 #resultBar .winner{font-size:19px;font-weight:900;letter-spacing:.06em;text-shadow:0 0 14px rgba(255,224,102,.75);white-space:nowrap}
 #resultBar .btn{padding:11px 16px;font-size:16px}
@@ -137,7 +144,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
  #placeBtn{padding:10px 14px}
  #tileSeg{margin:0}
  #tileSeg button{min-width:88px;padding:7px 12px;font-size:13px}
- #countLabel{font-size:21px}
+ #countLabel{font-size:27px}
 }
 .version{position:fixed;right:68px;top:calc(env(safe-area-inset-top) + 6px);z-index:3;font-size:11px;color:#5f6ca3}
 @media (max-height:880px){
@@ -151,7 +158,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.7</div>
+<div class="version">v1.8</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen">
@@ -216,7 +223,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     </div>
     <button class="btn small" id="btnOnlineBack">もどる</button>
   </div>
-  <div class="footer">あなたは青い光、相手は赤い光。黄色い光は中立色（スーパーラジアンで使えます）</div>
+  <div class="footer">あなたは青い光、相手は赤い光。黄色い光は中立色（Super Radianceで使えます）</div>
 </div>
 
 <!-- ゲーム -->
@@ -255,15 +262,15 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <p>19マスの盤の真ん中は<b>島</b>。まわりの18マスにヘクサタイルを置いていきます。タイルはA・Bの2種類が共用で<b>それぞれ9枚</b>。自分の番に、使う種類をAかBか選べます。</p>
     <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると、その場で得点です。置いた銀河はまだ子供で小さく控えめ。役になると大きく育って光ります。役が崩れると点も静かに戻ります。</p>
     <div class="ptable">
-      <div class="prow"><span>✦ ラジアン<br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
-      <div class="prow"><span>✦ スーパーラジアン<br><small>2人対戦のみ。自分の色のラジアンと中立色（黄）のラジアンが同じ中心に交互に集まる</small></span><b>3点</b></div>
-      <div class="prow"><span>― ストレート<br><small>3つのダイアの鋭角がまっすぐ繋がる（4つ繋がると無効）</small></span><b>1点</b></div>
-      <div class="prow"><span>⬡ セット<br><small>3つのダイアが集まって六角形になる</small></span><b>1点</b></div>
-      <div class="prow"><span>🪢 チェイン<br><small>ストレートとラジアン／スーパーラジアン／セットがつながる</small></span><b>合計点</b></div>
-      <div class="prow"><span>🪢 チェインロープ<br><small>最後に必ず判定。自分の色のダイアが鋭角同士で繋がる一番長い一本道のダイア数を加点（分岐は長い方だけ。役がなくても数えます）</small></span><b>長さ分</b></div>
+      <div class="prow"><span>✦ <span class="yaku-name">Radiance</span><br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
+      <div class="prow"><span>✦ <span class="yaku-name">Super Radiance</span><br><small>2人対戦のみ。自分の色のRadianceと中立色（黄）のRadianceが同じ中心に交互に集まる</small></span><b>3点</b></div>
+      <div class="prow"><span>― <span class="yaku-name">Straight</span><br><small>3つのダイアの鋭角がまっすぐ繋がる（4つ繋がると無効）</small></span><b>1点</b></div>
+      <div class="prow"><span>⬡ <span class="yaku-name">Set</span><br><small>3つのダイアが集まって六角形になる</small></span><b>1点</b></div>
+      <div class="prow"><span>✦ <span class="yaku-name">Chain</span><br><small>StraightとRadiance／Super Radiance／Setがつながる</small></span><b>合計点</b></div>
+      <div class="prow"><span>✦ <span class="yaku-name">Chain Rope</span><br><small>最後に必ず判定。自分の色のダイアが鋭角同士で繋がる一番長い一本道のダイア数を加点（分岐は長い方だけ。役がなくても数えます）</small></span><b>長さ分</b></div>
     </div>
     <p>A／Bを選んでマスをタップし、↺↻で回して「置く」。もう一度同じマスをタップしても置けます。</p>
-    <p>2人では黄色は中立色（星屑）。スーパーラジアンだけ黄色を使えます。3人では3色すべて誰かの色です。</p>
+    <p>2人では黄色は中立色（星屑）。Super Radianceだけ黄色を使えます。3人では3色すべて誰かの色です。</p>
     <button class="btn primary" id="btnRulesClose" style="width:100%">とじる</button>
   </div>
 </div>
@@ -1413,7 +1420,7 @@ function isHumanTurn(){
   return turn===0;
 }
 let gameGen=0;
-const PAT_LABEL={RADIANCE:'✦ ラジアン',SUPER_RADIANCE:'✦ スーパーラジアン',STRAIGHT:'― ストレート',SET:'⬡ セット'};
+const PAT_LABEL={RADIANCE:'Radiance',SUPER_RADIANCE:'Super Radiance',STRAIGHT:'Straight',SET:'Set'};
 /* 盤面解析: 対局中得点（役だけ）と銀河レベル
    Lv1通常 / Lv2役1つに参加 / Lv3役2つ以上に参加（チェインの要） */
 function patternKey(p){ return p.color+':'+p.type+':'+p.dias.slice().sort((a,b)=>a-b).join(','); }
@@ -1484,13 +1491,13 @@ function detectMoveEvents(beforeMoves,afterMoves){
     events.push({
       kind:'chain', color:p.color,
       ids:new Set(comp.flatMap(q=>q.dias)),
-      label:'🪢 チェイン！ ＋'+fresh.reduce((a,q)=>a+q.pts,0)
+      label:'Chain! +'+fresh.reduce((a,q)=>a+q.pts,0)
     });
   });
   newPats.filter(p=>!inChainEvent.has(p)).forEach(p=>{
     events.push({
       kind:'yaku', color:p.color, ids:new Set(p.dias),
-      label:PAT_LABEL[p.type]+'！ ＋'+p.pts
+      label:PAT_LABEL[p.type]+'! +'+p.pts
     });
   });
   /* チェインを先に、その後は色順。全部で長くなりすぎないよう最大3件 */
@@ -1565,7 +1572,7 @@ function updateUI(){
       ? typeName+' ― マスを選んで置こう（残り'+(18-game.moves.length)+'枚）'
       : names[turn]+'が考えています…（残り'+(18-game.moves.length)+'枚）';
   }else if(game.phase==='counting'){
-    $('turnInfo').textContent='🪢 チェインロープ・カウント';
+    $('turnInfo').innerHTML='<span class="yaku-name" style="--yaku-color:#ffe9a3;font-size:27px">Chain Rope</span>';
     $('msg').textContent='最後にロープの長さだけ数えます';
   }
   const sc=$('scores'); sc.innerHTML='';
@@ -1710,7 +1717,7 @@ function nextCountGroup(){
   const isLast=game.count.idx===seq.length-1;
   countTimers.push(setTimeout(()=>{
     game.count.active=group; game.count.ropeT=0; game.count.added=0;
-    showCountLabel('🪢 '+names[group.color]+'のロープ ＋'+group.ropePts,
+    showCountLabel(names[group.color]+' Chain Rope +'+group.ropePts,
       COLORS[group.color].css);
     AudioSys.se(isLast?'chain':'yaku');
     const dur=REDUCED_MOTION?500:Math.min(2400,Math.max(950,group.ropePts*300));
@@ -1741,10 +1748,18 @@ function nextCountGroup(){
   },420));
 }
 function showCountLabel(text,color){
-  const el=$('countLabel'); el.textContent=text; el.style.color=color; el.style.opacity=1;
+  const el=$('countLabel'); el.textContent='';
+  const span=document.createElement('span'); span.className='yaku-name';
+  span.style.setProperty('--yaku-color',color);
+  span.textContent='✦ '+text+' ✦'; el.appendChild(span);
+  el.style.opacity=1;
   const r=boardCv.getBoundingClientRect();
   const availW=(innerWidth>innerHeight&&r.left>150)?r.left-16:innerWidth-20;
-  el.style.fontSize=Math.min(30,innerWidth*0.07,availW/Math.max(8,text.length*0.98))+'px';
+  let fs=Math.min(42,innerWidth*0.105,availW/Math.max(8,(text.length+4)*0.60));
+  el.style.fontSize=fs+'px';
+  /* 全角の名前や筆記体の実幅で測り直し、画面内に収める */
+  const w=el.getBoundingClientRect().width;
+  if(w>availW) el.style.fontSize=Math.max(13,fs*availW/w)+'px';
   /* 盤に重ならない位置へ: 縦は盤の上、横は左の空きスペース */
   if(innerWidth>innerHeight&&r.left>150){
     el.style.left=(r.left/2)+'px'; el.style.top='46%';
@@ -1774,11 +1789,11 @@ function finishCounting(){
     const ps=patterns.filter(p=>p.color===c);
     const detail=['SUPER_RADIANCE','RADIANCE','STRAIGHT','SET'].map(t=>{
       const n=ps.filter(p=>p.type===t).length;
-      return n?PAT_LABEL[t].slice(2)+'×'+n:null;
+      return n?'<span class="yaku-name result-rope">'+PAT_LABEL[t]+'</span>×'+n:null;
     }).filter(Boolean).join('・')||'模様なし';
     const rope=ropeRoutes(game.moves,game.numPlayers).find(r=>r.color===c);
     const ropePts=rope?rope.ropePts:0;
-    const chain=ropePts?'<br><span style="white-space:nowrap">🪢ロープ＋'+ropePts+'</span>':'';
+    const chain=ropePts?'<br><span class="yaku-name result-rope" style="white-space:nowrap">Chain Rope +'+ropePts+'</span>':'';
     const row=document.createElement('div'); row.className='prow';
     row.innerHTML='<span><span class="chip" style="background:'+COLORS[c].css+';color:'+COLORS[c].css+'"></span>'+
       names[c]+'<br><small>'+detail+chain+'</small></span><b>'+scores[c]+'点</b>';
