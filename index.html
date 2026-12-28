@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>HEXATILE ― ヘキサタイル</title>
-<meta name="description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤。チェインロープを最後に数える対戦ゲーム">
+<meta name="description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤。役はその場で加点、チェインロープの長さだけ最後に数える対戦ゲーム">
 <meta name="theme-color" content="#04040c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -75,9 +75,9 @@ h1.title{margin:6vh 0 0;font-size:min(13vw,58px);letter-spacing:.14em;font-weigh
 .card p{margin:9px 0;font-size:15px;line-height:1.75;color:#dde4ff}
 .card .big{font-size:19px;font-weight:800;text-align:center}
 .ptable{display:flex;flex-direction:column;gap:7px;margin:12px 0}
-.prow{display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(170,190,255,.3);
+.prow{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid rgba(170,190,255,.3);
  border-radius:12px;padding:9px 14px;font-size:15.5px;background:rgba(20,26,64,.55)}
-.prow b{font-size:18px}
+.prow>span{flex:1;min-width:0}.prow b{font-size:18px;flex:none}
 input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.55);background:rgba(6,8,28,.9);
  color:#eef0ff;border-radius:12px;padding:13px 14px;font-size:18px;text-align:center;letter-spacing:.15em;
  user-select:text;-webkit-user-select:text;touch-action:auto}
@@ -96,6 +96,10 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 #menu .footer,#onlineMenu .footer{padding-bottom:6px}
 .prow b{white-space:nowrap}
 #btnRulesClose{position:sticky;bottom:0}
+#rulesPanel .card{padding:16px 20px 14px;max-height:94dvh}
+#rulesPanel .card p{font-size:14px;line-height:1.55;margin:6px 0}
+#rulesPanel .ptable{gap:5px;margin:8px 0}
+#rulesPanel .prow{padding:6px 12px;font-size:14.5px}
 @media (max-height:640px){
  h1.title{margin-top:1vh;font-size:min(11vw,42px)}
  .menu{margin-top:2vh;gap:8px}
@@ -119,13 +123,14 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
  .rotbtn{width:44px;height:44px;font-size:20px}
  .iconbtn{width:38px;height:38px}
  #placeBtn{padding:10px 14px}
+ #countLabel{font-size:21px}
 }
-.version{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 6px);z-index:3;font-size:11px;color:#5f6ca3}
+.version{position:fixed;right:68px;top:calc(env(safe-area-inset-top) + 6px);z-index:3;font-size:11px;color:#5f6ca3}
 </style>
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.0</div>
+<div class="version">v1.1</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen">
@@ -216,15 +221,16 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
   <div class="card">
     <h2>あそびかた</h2>
     <p>19マスの盤の真ん中は<b>島</b>。まわりの18マスに、2種類のヘクサタイルを交互に置いていきます。タイルは共用で、置くたびに種類が入れ替わります。</p>
-    <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると得点です。点数は<b>最後にまとめて</b>、光のロープでつないで数えます。</p>
+    <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると、その場で得点です。役が崩れると点も静かに戻ります。</p>
     <div class="ptable">
       <div class="prow"><span>✦ ラジアン<br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
       <div class="prow"><span>― ストレート<br><small>3つのダイアの鋭角がまっすぐ繋がる（4つ繋がると無効）</small></span><b>1点</b></div>
       <div class="prow"><span>⬡ セット<br><small>3つのダイアが集まって六角形になる</small></span><b>1点</b></div>
       <div class="prow"><span>🪢 チェイン<br><small>ストレートとラジアン／セットがつながる</small></span><b>合計点</b></div>
+      <div class="prow"><span>✦ チェインロープ<br><small>最後に一番長い一本道のダイア数を加点。分岐は長い方だけ</small></span><b>長さ分</b></div>
     </div>
     <p>マスをタップして置き場所を選び、↺↻で回して「置く」。もう一度同じマスをタップしても置けます。</p>
-    <p>2人対戦では黄色い光は星屑で、どちらの点にも入りません。3人対戦では3色すべてが誰かの色です。</p>
+    <p>2人では黄色は星屑。3人では3色すべて誰かの色です。</p>
     <button class="btn primary" id="btnRulesClose" style="width:100%">とじる</button>
   </div>
 </div>
@@ -366,19 +372,75 @@ function findPatterns(moves){
     const types = idxs.map(i=>pats[i].type);
     const chain = idxs.length>1 && types.includes('STRAIGHT') &&
       types.some(t=>t==='SET'||t==='RADIANCE');
-    idxs.forEach(i=>{ pats[i].chain = chain; pats[i].comp = idxs; });
+    let rope={pts:0,dias:[],verts:[]};
+    if(chain){
+      const ids=[...new Set(idxs.flatMap(i=>pats[i].dias))].sort((a,b)=>a-b);
+      rope=longestRopeRoute(dias,ids);
+    }
+    idxs.forEach(i=>{
+      pats[i].chain = chain; pats[i].comp = idxs;
+      pats[i].ropePts = rope.pts; pats[i].ropeDias = rope.dias; pats[i].ropeVerts = rope.verts;
+    });
   });
   return {dias, patterns:pats};
 }
-function scoreColors(moves){
+/* チェインロープ: ダイアの長い対角線（鋭角―鋭角）を辺とし、同じダイアを
+   二度使わない一番長い一本道（トレイル）を探す。分岐したら長い方だけを数え、
+   点数はその道にあるダイアの数（2026-12-28 梅田さん確認: 見本は4点）。
+   中間のダイアは入った鋭角と反対の鋭角へ抜けるので、同じ継ぎ目に集まる
+   3つのダイアを全部つなぐことはできない。 */
+function longestRopeRoute(dias, ids){
+  const edges=ids.map(id=>({
+    id, a:key2(dias[id].pts[1][0],dias[id].pts[1][1]),
+        b:key2(dias[id].pts[3][0],dias[id].pts[3][1]),
+    pa:dias[id].pts[1], pb:dias[id].pts[3]
+  }));
+  const adj={};
+  edges.forEach((e,i)=>[e.a,e.b].forEach(v=>{ (adj[v]=adj[v]||[]).push(i); }));
+  let best={pts:0,dias:[],verts:[]};
+  const path=[], verts=[];
+  function dfs(at, used){
+    if(path.length>best.pts)
+      best={pts:path.length,dias:path.slice(),verts:verts.map(v=>v.slice())};
+    /* 残りを全部使っても最長に届かない枝は切る */
+    if(path.length+(edges.length-path.length)<=best.pts) return;
+    (adj[at]||[]).forEach(i=>{
+      if(used&(1<<i)) return;
+      const e=edges[i], next=(e.a===at?e.b:e.a);
+      path.push(e.id); verts.push(e.a===at?e.pb:e.pa);
+      dfs(next, used|(1<<i));
+      path.pop(); verts.pop();
+    });
+  }
+  edges.forEach((e,i)=>{
+    path.push(e.id); verts.push(e.pa,e.pb); dfs(e.b,1<<i); path.pop(); verts.length=0;
+    path.push(e.id); verts.push(e.pb,e.pa); dfs(e.a,1<<i); path.pop(); verts.length=0;
+  });
+  return best;
+}
+/* 対局中の得点: 役の点だけ（ロープ長は最後まで伏せる） */
+function liveScoreColors(moves){
   const {patterns} = findPatterns(moves);
   const s=[0,0,0]; patterns.forEach(p=>s[p.color]+=p.pts); return s;
+}
+/* 最終得点: 役の点＋チェインごとのロープ長 */
+function scoreColors(moves){
+  const {patterns} = findPatterns(moves);
+  const s=[0,0,0], seen=new Set();
+  patterns.forEach(p=>{
+    s[p.color]+=p.pts;
+    if(p.chain&&!seen.has(p.comp)){ seen.add(p.comp); s[p.color]+=p.ropePts; }
+  });
+  return s;
 }
 /* CPU評価: 得点＋見込み（あと1つで揃う形） */
 function evaluate(moves){
   const {dias,patterns} = findPatterns(moves);
-  const ev=[0,0,0];
-  patterns.forEach(p=>ev[p.color]+=p.pts*10);
+  const ev=[0,0,0], seenComp=new Set();
+  patterns.forEach(p=>{
+    ev[p.color]+=p.pts*10;
+    if(p.chain&&!seenComp.has(p.comp)){ seenComp.add(p.comp); ev[p.color]+=p.ropePts*10; }
+  });
   const byV={};
   dias.forEach(d=>d.pts.forEach(p=>{ const k=key2(p[0],p[1]); (byV[k]=byV[k]||{x:p[0],y:p[1],list:[]}).list.push(d); }));
   Object.values(byV).forEach(v=>{
@@ -445,7 +507,7 @@ function cpuChoose(moves, myColor, numPlayers, level, rng){
   return best||cands[0].m;
 }
 if (typeof module!=='undefined' && module.exports)
-  module.exports={CELLS,CELL_BY_ID,tileDias,allDias,findPatterns,scoreColors,evaluate,legalMoves,cpuChoose};
+  module.exports={CELLS,CELL_BY_ID,tileDias,allDias,findPatterns,longestRopeRoute,liveScoreColors,scoreColors,evaluate,legalMoves,cpuChoose};
 </script>
 <script>
 'use strict';
@@ -566,8 +628,9 @@ const AudioSys = {
     else if(name==='rotate') this.rotateA(dir);
     else if(name==='place') this.placeA();
     else if(name==='button') this.tone(740,0.12,'triangle',0.07);
-    else if(name==='count') this.tone(1318.5,0.7,'sine',0.1,0,true);
-    else if(name==='chain'){ [523.25,659.25,783.99,1046.5].forEach((f,i)=>this.tone(f,0.9,'sine',0.1,i*0.12,true)); }
+    else if(name==='count') this.tone(1318.5,0.7,'sine',0.065,0,true);
+    else if(name==='yaku'){ [1046.5,1318.5,1568].forEach((f,i)=>this.tone(f,0.85,'sine',0.045,i*0.09,true)); }
+    else if(name==='chain'){ [659.25,783.99,1046.5,1318.5].forEach((f,i)=>this.tone(f,0.95,'sine',0.065,i*0.11,true)); }
     else if(name==='win'){ [523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>this.tone(f,1.2,'triangle',0.11,i*0.16,true)); }
     else if(name==='deny') this.tone(220,0.18,'sine',0.07);
   },
@@ -626,7 +689,8 @@ let cpuLevel=1;
 const game={
   moves:[], numPlayers:2, phase:'idle', /* idle playing counting result */
   ghostCell:null, ghostRot:0, lastMoveAt:0, animMove:-1,
-  count:{seq:[],idx:0,started:0,scores:[0,0,0],active:null,ropeT:0},
+  liveScores:[0,0,0], levels:{}, burst:null, eventQueue:[], eventUntil:0,
+  count:{seq:[],idx:0,started:0,scores:[0,0,0],active:null,ropeT:0,added:0},
   names:['青','赤','黄']
 };
 const boardCv=$('board'), bctx=boardCv.getContext('2d');
@@ -659,10 +723,10 @@ function diaPath(ctx,d,scale){
   });
   ctx.closePath();
 }
-/* 銀河駒（提案E, 2026-12-28 梅田さん採用）
-   配置時: 各色オーバーレイなし。星粒の渦巻き＋核だけが浮かび、外側の粒ほど透過。
-   役時: キラキラ（光条・星粒）＋銀河の光彩（色グロー＋中心のにじみ）を強める。
-   事前描画スプライト（色3×セクター6×通常/役×粒配置3種）を遅延生成して使い回す。 */
+/* 銀河駒（提案E→F→G, 2026-12-28 梅田さん採用）
+   配置時: 各色オーバーレイなし。星粒の渦巻き＋核＋ひし形の細い線。
+   役に参加するとレベルアップ（核・星粒・軌道リング）。成立の瞬間は
+   優しく瞬く光（drawGentleBurst）。スプライトは色3×セクター6×Lv3×粒3種。 */
 const GALAXY_SPRITES={};
 function mulberry32(seed){
   let a=seed>>>0;
@@ -687,8 +751,9 @@ function star4(ctx,x,y,r,c,a){
 }
 /* スプライト座標: 1単位=盤の1（boardScale px）。中心(0,0)、半径GAL_R単位の正方形 */
 const GAL_R=1.05, GAL_PX=168;
-function galaxySprite(color,sector,highlight,variant){
-  const key=color+'-'+sector+'-'+(highlight?1:0)+'-'+variant;
+function galaxySprite(color,sector,level,variant){
+  level=Math.max(1,Math.min(3,level||1));
+  const key=color+'-'+sector+'-'+level+'-'+variant;
   if(GALAXY_SPRITES[key]) return GALAXY_SPRITES[key];
   const col=COLORS[color];
   const cv=document.createElement('canvas'); cv.width=cv.height=GAL_PX;
@@ -698,48 +763,47 @@ function galaxySprite(color,sector,highlight,variant){
   /* ダイア形状（セクターから復元: 中心セル原点、ダイア中心=セクターoff） */
   const sec=SECTORS[sector], cell={x:0,y:0}, vs=cellVerts(cell);
   const dcx=sec.off[0], dcy=sec.off[1];
-  const shrink=highlight?1.0:0.94;
+  const shrink=0.94;
   const poly=[[0,0],vs[sec.verts[0]],vs[sec.verts[1]],vs[sec.verts[2]]]
     .map(p=>[dcx+(p[0]-dcx)*shrink, dcy+(p[1]-dcy)*shrink]);
   /* スプライト中心をダイア中心に合わせる */
   ctx.translate(-dcx,-dcy);
   const path=pts=>{ ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); };
   const rng=mulberry32(7000+variant*104729+sector*31+color*7919);
-  const gauss=()=>{ /* 標準正規分布（Box-Muller、提案Eのgaussと同分布） */
+  const gauss=()=>{
     let u=0; while(!u) u=rng();
     return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng());
   };
   const outward=Math.atan2(dcy,dcx);
-  const R=0.62, boost=highlight?1.6:1.18;
-  if(highlight){
-    /* 役時だけ: 駒の外へにじむ色グロー2層 */
-    [[1.18,0.42,0.31],[1.05,0.48,0.14]].forEach(([grow,a,blur])=>{
+  const R=0.62, boost=[0,1.18,1.42,1.62][level];
+  if(level>=2){
+    /* レベルアップ後は控えめな光彩が常時残る（強すぎない優しい光） */
+    [[1.12,0.10,0.22],[1.04,0.16,0.12]].forEach(([grow,a,blur])=>{
       const gp=poly.map(p=>[dcx+(p[0]-dcx)*grow, dcy+(p[1]-dcy)*grow]);
       ctx.save();
-      ctx.shadowColor=rgba(col.rgb,0.95); ctx.shadowBlur=blur*U;
+      ctx.shadowColor=rgba(col.rgb,0.8); ctx.shadowBlur=blur*U;
       path(gp); ctx.fillStyle=rgba(col.rgb,a); ctx.fill();
       ctx.restore();
     });
   }
   ctx.save();
   path(poly); ctx.clip();
-  if(highlight){
-    /* 中心のにじみ（オーバーレイは役時だけ、中心から外へ透過） */
+  if(level>=2){
+    /* 中心の淡いにじみ（面のオーバーレイにはしない） */
     const g=ctx.createRadialGradient(dcx,dcy,0,dcx,dcy,0.83);
-    g.addColorStop(0,rgba(col.midRgb,0.59));
-    g.addColorStop(0.35,rgba(col.darkRgb,0.42));
-    g.addColorStop(0.75,rgba(col.deepRgb,0.16));
+    g.addColorStop(0,rgba(col.midRgb,level===3?0.24:0.17));
+    g.addColorStop(0.45,rgba(col.darkRgb,0.10));
     g.addColorStop(1,rgba(col.deepRgb,0));
     ctx.fillStyle=g; ctx.fillRect(dcx-1,dcy-1,2,2);
   }
-  /* 渦巻き腕の粒（提案Eと同パラメータ。px値はSCALE=42基準を単位へ換算） */
   const grain=(x,y,r,c,a)=>{
     if(a<=0.004||r<=0) return;
     ctx.beginPath(); ctx.arc(x,y,r,0,7);
     ctx.fillStyle=rgba(c,a); ctx.fill();
   };
+  const grainsPerArm=[0,64,88,112][level];
   for(let arm=0;arm<2;arm++){
-    for(let i=0;i<64;i++){
+    for(let i=0;i<grainsPerArm;i++){
       const t=Math.pow(rng(),0.72);
       const spread=gauss()*(0.10+0.30*t);
       const ang=outward+arm*Math.PI+t*2.55+spread;
@@ -747,89 +811,128 @@ function galaxySprite(color,sector,highlight,variant){
       const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
       const fade=Math.pow(1-t,1.7);
       const a=Math.min(1,(14+241*fade)/255*boost);
-      const sr=(0.38+rng()*0.67)*(1.15-0.55*t)*(highlight?1.45:1.30)*1.5/42;
+      const sr=(0.38+rng()*0.67)*(1.15-0.55*t)*(1.30+0.12*(level-1))*1.5/42;
       const pick=rng();
       const c=pick<0.18*fade?[255,255,255]
         :pick<0.45?(rng()<0.5?col.lightRgb:col.armRgb):col.rgb;
       grain(x,y,sr,c,a);
     }
-    for(let i=0;i<10;i++){
+    for(let i=0;i<10+6*(level-1);i++){
       const t=Math.pow(rng(),0.9);
       const ang=outward+arm*Math.PI+t*2.55+gauss()*0.05;
       const dist=(1.8+t*(42*R-1.2))/42;
       const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
       const fade=Math.pow(1-t,1.1);
-      const sr=(0.55+rng()*0.4)*(highlight?1.5:1.1)*1.5/42;
+      const sr=(0.55+rng()*0.4)*(1.1+0.25*(level-1))*1.5/42;
       const c=rng()<0.55?[255,255,255]:col.lightRgb;
       grain(x,y,sr,c,Math.min(1,(70+185*fade)/255*boost));
     }
   }
-  for(let i=0;i<16;i++){
+  for(let i=0;i<16+10*(level-1);i++){
     const ang=rng()*2*Math.PI;
     const dist=Math.abs(gauss())*R*0.48;
     const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
     const t=Math.min(1,dist/R);
-    const sr=(0.32+rng()*0.38)*(highlight?1.4:1.0)*1.5/42;
+    const sr=(0.32+rng()*0.38)*(1.0+0.2*(level-1))*1.5/42;
     const c=rng()<0.6?col.armRgb:[255,255,255];
     grain(x,y,sr,c,Math.min(1,(30+120*(1-t))/255*boost));
   }
-  /* 光条: 配置時は1個だけ控えめ、役時は5個キラキラ */
-  for(let i=0;i<(highlight?5:1);i++){
+  /* 光条: Lv1=1個 / Lv2=3個 / Lv3=5個 */
+  for(let i=0;i<[0,1,3,5][level];i++){
     const t=0.12+rng()*0.5, arm=Math.floor(rng()*2);
     const ang=outward+arm*Math.PI+t*2.55;
     const dist=(1.8+t*(42*R-1.2))/42;
     const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
-    const r=(highlight?3.4+rng()*1.8:2.6+rng()*1.2)/42;
+    const r=(2.6+rng()*1.2+0.5*(level-1))/42;
     star4(ctx,x,y,r,col.lightRgb,Math.min(1,230/255*boost));
   }
-  /* 核 */
+  /* 核: レベルで大きく明るく */
   [[4.6,col.lightRgb,95],[2.3,[255,255,255],250]].forEach(([rr,c,a])=>{
-    const r=rr*(highlight?1.7:1.0)/42;
+    const r=rr*(1.0+0.28*(level-1))/42;
     ctx.beginPath(); ctx.ellipse(dcx,dcy,r,r*0.92,0,0,7);
     ctx.fillStyle=rgba(c,Math.min(1,a/255*boost)); ctx.fill();
   });
   ctx.restore();
-  if(highlight){
-    /* 駒の外へ散るキラキラ（光条8方向＋星粒） */
-    const brng=mulberry32(5000+variant*104729+sector*31+color*7919);
-    ctx.save(); ctx.lineCap='round';
-    for(let i=0;i<8;i++){
-      const ang=i*Math.PI/4+0.26, len=(i%2===0?30:19)/42;
-      const x2=dcx+Math.cos(ang)*len, y2=dcy+Math.sin(ang)*len;
-      ctx.beginPath(); ctx.moveTo(dcx,dcy); ctx.lineTo(x2,y2);
-      ctx.strokeStyle=rgba(col.lightRgb,0.94); ctx.lineWidth=(i%2===0?2.0:1.3)/42; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(dcx,dcy); ctx.lineTo(x2,y2);
-      ctx.strokeStyle='rgba(255,255,255,1)'; ctx.lineWidth=0.9/42; ctx.stroke();
+  /* 軌道リング: Lv2=1本 / Lv3=2本（長い対角線方向） */
+  if(level>=2){
+    const p1=vs[sec.verts[0]], p3=vs[sec.verts[2]];
+    const ang=Math.atan2(p3[1]-p1[1],p3[0]-p1[0]);
+    for(let i=0;i<level-1;i++){
+      const rw=17.0/42+i*3.8/42, rh=5.8/42+i*1.6/42;
+      ctx.save();
+      ctx.translate(dcx,dcy); ctx.rotate(ang);
+      ctx.beginPath(); ctx.ellipse(0,0,rw,rh,0,0,7);
+      ctx.strokeStyle=rgba(col.lightRgb,0.72-i*0.22);
+      ctx.lineWidth=1.05/42; ctx.stroke();
+      const sa=0.7+i*2.4;
+      star4(ctx,rw*Math.cos(sa),rh*Math.sin(sa),3.2/42,col.lightRgb,0.92);
+      ctx.restore();
     }
-    for(let i=0;i<15;i++){
-      const ang=brng()*2*Math.PI, dist=(16+brng()*22)/42;
-      const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist;
-      if(brng()<0.55){
-        star4(ctx,x,y,(3.4+brng()*3.0)/42,col.lightRgb,0.98);
-      }else{
-        grain(x,y,(0.9+brng()*1.3)/42,brng()<0.5?[255,255,255]:col.armRgb,0.98);
-      }
-    }
-    ctx.restore();
-    path(poly); ctx.strokeStyle=col.css; ctx.lineWidth=3.2/42; ctx.lineJoin='round'; ctx.stroke();
-    path(poly); ctx.strokeStyle='#ffffff'; ctx.lineWidth=1.6/42; ctx.stroke();
-  }else{
-    /* 形がかろうじて読める程度の極薄い縁（オーバーレイなし） */
-    path(poly);
-    ctx.strokeStyle=rgba(col.rgb,0.22); ctx.lineWidth=1.0/42; ctx.lineJoin='round'; ctx.stroke();
   }
+  /* ひし形の細い線（配置時から入れる。面のオーバーレイはなし） */
+  path(poly);
+  ctx.strokeStyle=rgba(col.lightRgb,level>=2?0.75:0.55);
+  ctx.lineWidth=(level>=2?1.2:1.05)/42; ctx.lineJoin='round'; ctx.stroke();
   GALAXY_SPRITES[key]=cv;
   return cv;
 }
-function drawDia(ctx,d,alpha,scale,highlight){
+function drawDia(ctx,d,alpha,scale,level){
   const cx=BX(d.cx), cy=BY(d.cy);
   const variant=((d.move||0)+(d.sector||0))%3;
-  const spr=galaxySprite(d.color,d.sector,!!highlight,variant);
+  const spr=galaxySprite(d.color,d.sector,level||1,variant);
   const size=2*GAL_R*boardScale*(scale||1)/0.94;
   ctx.save();
   ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
   ctx.drawImage(spr,cx-size/2,cy-size/2,size,size);
   ctx.restore();
+}
+const REDUCED_MOTION=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 役成立時の優しい瞬き: 細く薄い色の光だけ、白芯なし。約1.6秒周期 */
+function drawGentleBurst(d,now,envelope){
+  const col=COLORS[d.color], cx=BX(d.cx), cy=BY(d.cy);
+  const phase=REDUCED_MOTION?0.55:0.5+0.5*Math.sin(now/1600*2*Math.PI);
+  const env=envelope===undefined?1:Math.max(0,Math.min(1,envelope));
+  if(env<=0.01) return;
+  bctx.save(); bctx.lineCap='round'; bctx.lineJoin='round';
+  /* ひし形の輪1本 */
+  const grow=1.10+0.08*phase;
+  bctx.beginPath();
+  d.pts.forEach((p,i)=>{
+    const x=cx+(BX(p[0])-cx)*grow/0.94, y=cy+(BY(p[1])-cy)*grow/0.94;
+    i?bctx.lineTo(x,y):bctx.moveTo(x,y);
+  });
+  bctx.closePath();
+  bctx.strokeStyle=rgba(col.lightRgb,(0.15+0.25*phase)*env);
+  bctx.lineWidth=1; bctx.stroke();
+  /* 短く細い光条 */
+  for(let i=0;i<8;i++){
+    const ang=i*Math.PI/4+0.26;
+    const len=boardScale*(i%2===0?0.40:0.27)*(0.72+0.28*phase);
+    bctx.beginPath();
+    bctx.moveTo(cx+Math.cos(ang)*boardScale*0.14,cy+Math.sin(ang)*boardScale*0.14);
+    bctx.lineTo(cx+Math.cos(ang)*len,cy+Math.sin(ang)*len);
+    bctx.strokeStyle=rgba(col.lightRgb,(0.18+0.32*phase)*env);
+    bctx.lineWidth=1; bctx.stroke();
+  }
+  /* 小さな星粒（個々に位相をずらして瞬く） */
+  const rng=mulberry32(5000+(d.id||0)*97+(d.move||0)*13);
+  for(let k=0;k<11;k++){
+    const ang=rng()*2*Math.PI, dist=boardScale*(0.36+rng()*0.45);
+    const x=cx+Math.cos(ang)*dist, y=cy+Math.sin(ang)*dist;
+    const tw=REDUCED_MOTION?0.6:0.35+0.65*Math.abs(Math.sin(now/1600*Math.PI+k*1.7));
+    if(rng()<0.5){
+      const r=boardScale*0.055*tw;
+      bctx.beginPath();
+      bctx.moveTo(x-r,y); bctx.lineTo(x+r,y);
+      bctx.moveTo(x,y-r); bctx.lineTo(x,y+r);
+      bctx.strokeStyle=rgba(col.lightRgb,0.65*tw*env); bctx.lineWidth=1; bctx.stroke();
+    }
+    else{
+      bctx.beginPath(); bctx.arc(x,y,boardScale*0.022,0,7);
+      bctx.fillStyle=rgba(col.armRgb,0.6*tw*env); bctx.fill();
+    }
+  }
+  bctx.restore();
 }
 function drawBoard(now){
   now=now||performance.now();
@@ -856,55 +959,69 @@ function drawBoard(now){
   });
   const dias=allDias(game.moves);
   const active=game.phase==='counting'?game.count.active:null;
-  const activeSet=active?new Set(active.dias):null;
+  const routeSet=active?new Set(active.ropeDias):null;
+  const burst=game.burst&&now<game.burst.until?game.burst:null;
+  const burstSet=burst?burst.ids:null;
   dias.forEach(d=>{
     let alpha=1, scale=0.94;
     if(d.move===game.animMove){
       const t=Math.min(1,(now-game.lastMoveAt)/280);
       alpha=t; scale=0.94*(0.6+0.4*t);
     }
-    if(active&&d.color===active.color&&!activeSet.has(d.id)) alpha*=0.34;
-    if(active&&d.color!==active.color) alpha*=0.45;
-    drawDia(bctx,d,alpha,scale,!!(activeSet&&activeSet.has(d.id)));
+    if(active&&!routeSet.has(d.id)) alpha*=0.42;
+    else if(burstSet&&!burstSet.has(d.id)) alpha*=0.72;
+    drawDia(bctx,d,alpha,scale,game.levels[d.id]||1);
   });
   /* ゴースト */
   if(game.phase==='playing'&&game.ghostCell&&(isHumanTurn()||mode.startsWith('cpu'))){
     const cell=CELL_BY_ID[game.ghostCell];
-    const pulse=0.72+0.2*Math.sin(now/240);
+    const pulse=REDUCED_MOTION?0.82:0.72+0.2*Math.sin(now/240);
     tileDias(cell,game.moves.length%2,game.ghostRot)
-      .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,0.94,false); });
+      .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,0.94,1); });
     hexPath(bctx,BX(cell.x),BY(cell.y),boardScale*1.0);
     bctx.strokeStyle='rgba(255,255,255,0.9)'; bctx.lineWidth=2;
     bctx.shadowColor='#fff'; bctx.shadowBlur=12; bctx.stroke(); bctx.shadowBlur=0;
   }
-  /* チェインロープ */
+  /* 最後のチェインロープ（最長の一本道だけ） */
   if(active) drawRope(active,dias,game.count.ropeT,now);
+  /* 役成立の瞬き（対局中）／ロープの銀河の瞬き（最後） */
+  if(burst){
+    const age=now-burst.started, dur=burst.until-burst.started;
+    const env=Math.min(1,age/180,(dur-age)/300);
+    dias.forEach(d=>{ if(burstSet.has(d.id)) drawGentleBurst(d,now,env); });
+  }else if(active){
+    dias.forEach(d=>{ if(routeSet.has(d.id)) drawGentleBurst(d,now,0.85); });
+  }
 }
-function drawRope(pat,dias,t,now){
-  const pts=pat.dias.map(id=>dias[id]).sort((a,b)=>a.cx-b.cx||a.cy-b.cy);
-  const col=COLORS[pat.color];
-  const ordered=pat.type==='STRAIGHT'?pts:[...pts,pts[0]];
+function drawRope(group,dias,t,now){
+  const col=COLORS[group.color];
+  const verts=group.ropeVerts||[];
+  if(verts.length<2) return;
+  const segs=verts.length-1, total=Math.max(0,Math.min(1,t))*segs;
   bctx.save();
   bctx.lineCap='round'; bctx.lineJoin='round';
-  /* ロープの影（太い光）→芯（白） */
-  [[7,col.glow+'0.55)'],[3,col.css],[1.4,'#ffffff']].forEach(([w,style])=>{
+  /* 優しい光のロープ: 太い淡い光→色の芯→細い明るい芯 */
+  [[5,col.glow+'0.30)'],[2.2,col.css],[1,col.light]].forEach(([w,style])=>{
     bctx.beginPath();
-    const segs=ordered.length-1, total=Math.max(0.001,t)*segs;
-    bctx.moveTo(BX(ordered[0].cx),BY(ordered[0].cy));
+    bctx.moveTo(BX(verts[0][0]),BY(verts[0][1]));
     for(let i=0;i<segs;i++){
       const f=Math.min(1,Math.max(0,total-i));
       if(f<=0) break;
-      const a=ordered[i],b=ordered[i+1];
-      bctx.lineTo(BX(a.cx+(b.cx-a.cx)*f),BY(a.cy+(b.cy-a.cy)*f));
+      const a=verts[i],b=verts[i+1];
+      bctx.lineTo(BX(a[0]+(b[0]-a[0])*f),BY(a[1]+(b[1]-a[1])*f));
     }
     bctx.strokeStyle=style; bctx.lineWidth=w;
-    bctx.shadowColor=col.css; bctx.shadowBlur=16; bctx.stroke();
+    bctx.shadowColor=col.css; bctx.shadowBlur=10; bctx.stroke();
   });
-  /* 結び目の星 */
-  pts.forEach(d=>{
-    const r=boardScale*0.13*(1+0.25*Math.sin(now/160));
+  /* 数えたダイアの核に小さな星（1・2・3…と数える目印） */
+  const counted=Math.floor(total+1e-6);
+  (group.ropeDias||[]).forEach((id,i)=>{
+    if(i>=counted) return;
+    const d=dias[id]; if(!d) return;
+    const r=boardScale*0.075*(REDUCED_MOTION?1:1+0.18*Math.sin(now/260+i));
     bctx.beginPath(); bctx.arc(BX(d.cx),BY(d.cy),r,0,7);
-    bctx.fillStyle='#fff'; bctx.shadowColor=col.css; bctx.shadowBlur=18; bctx.fill();
+    bctx.fillStyle='rgba(255,255,255,0.92)';
+    bctx.shadowColor=col.css; bctx.shadowBlur=12; bctx.fill();
   });
   bctx.restore();
 }
@@ -915,6 +1032,7 @@ function kickAnim(){
   const loop=now=>{
     drawBoard(now);
     const need=game.phase==='counting'||game.ghostCell||
+      (game.burst&&now<game.burst.until)||
       (game.animMove>=0&&now-game.lastMoveAt<320);
     rafId=need?requestAnimationFrame(loop):null;
     if(!need) drawBoard();
@@ -937,10 +1055,102 @@ function isHumanTurn(){
   return turn===0;
 }
 let gameGen=0;
+const PAT_LABEL={RADIANCE:'✦ ラジアン',STRAIGHT:'― ストレート',SET:'⬡ セット'};
+/* 盤面解析: 対局中得点（役だけ）と銀河レベル
+   Lv1通常 / Lv2役1つに参加 / Lv3役2つ以上に参加（チェインの要） */
+function patternKey(p){ return p.color+':'+p.type+':'+p.dias.slice().sort((a,b)=>a-b).join(','); }
+function analyzeBoard(moves){
+  const {patterns}=findPatterns(moves);
+  const liveScores=[0,0,0], counts={};
+  patterns.forEach(p=>{
+    liveScores[p.color]+=p.pts;
+    if(p.color<game.numPlayers)
+      p.dias.forEach(id=>counts[id]=(counts[id]||0)+1);
+  });
+  const levels={};
+  Object.keys(counts).forEach(id=>levels[id]=Math.min(3,1+counts[id]));
+  return {patterns,liveScores,levels};
+}
+function refreshBoardState(){
+  const a=analyzeBoard(game.moves);
+  game.liveScores=a.liveScores; game.levels=a.levels;
+  return a;
+}
+let eventTimer=null;
+function clearEventFx(){
+  clearTimeout(eventTimer); eventTimer=null;
+  game.eventQueue=[]; game.burst=null; game.eventUntil=0;
+  hideCountLabel();
+}
+/* 配置前後を比べて、新しくできた役・チェインだけ演出＋加点表示する。
+   崩れた役は演出なしで静かに戻る（得点・レベルは refreshBoardState が戻す）。
+   加点表示は今回増えた分。チェインの役合計はスコアチップに既に入っている。 */
+function detectMoveEvents(beforeMoves,afterMoves){
+  const before=analyzeBoard(beforeMoves), after=analyzeBoard(afterMoves);
+  game.liveScores=after.liveScores; game.levels=after.levels;
+  const beforeKeys=new Set(before.patterns.map(patternKey));
+  const newPats=after.patterns.filter(p=>p.color<game.numPlayers&&!beforeKeys.has(patternKey(p)));
+  if(!newPats.length) return 0;
+  const events=[], inChainEvent=new Set();
+  const seenComp=new Set();
+  after.patterns.forEach(p=>{
+    if(!p.chain||seenComp.has(p.comp)) return;
+    seenComp.add(p.comp);
+    const comp=after.patterns.filter(q=>q.comp===p.comp);
+    const fresh=comp.filter(q=>newPats.includes(q));
+    if(!fresh.length) return;
+    fresh.forEach(q=>inChainEvent.add(q));
+    events.push({
+      kind:'chain', color:p.color,
+      ids:new Set(comp.flatMap(q=>q.dias)),
+      label:'🪢 チェイン！ ＋'+fresh.reduce((a,q)=>a+q.pts,0)
+    });
+  });
+  newPats.filter(p=>!inChainEvent.has(p)).forEach(p=>{
+    events.push({
+      kind:'yaku', color:p.color, ids:new Set(p.dias),
+      label:PAT_LABEL[p.type]+'！ ＋'+p.pts
+    });
+  });
+  /* チェインを先に、その後は色順。全部で長くなりすぎないよう最大3件 */
+  events.sort((a,b)=>(a.kind===b.kind?a.color-b.color:a.kind==='chain'?-1:1));
+  game.eventQueue.push(...events.slice(0,3));
+  /* 速く置かれても演出が溜まらないよう、古い役演出から間引く（チェイン優先） */
+  while(game.eventQueue.length>3){
+    const i=game.eventQueue.findIndex(e=>e.kind!=='chain');
+    game.eventQueue.splice(i<0?0:i,1);
+  }
+  if(game.burst)
+    game.eventUntil=Math.max(game.eventUntil,
+      game.burst.until+game.eventQueue.length*850+(game.eventQueue.length?400:0));
+  playNextEvent();
+  return events.length;
+}
+function playNextEvent(){
+  if(game.burst||!game.eventQueue.length) return;
+  const ev=game.eventQueue.shift();
+  const dur=REDUCED_MOTION?800:(game.eventQueue.length?850:1250);
+  const now=performance.now();
+  game.burst={ids:ev.ids,started:now,until:now+dur};
+  game.eventUntil=now+dur+game.eventQueue.length*850+(game.eventQueue.length?400:0);
+  showCountLabel(ev.label,COLORS[ev.color].css);
+  AudioSys.se(ev.kind==='chain'?'chain':'yaku');
+  kickAnim(); drawBoard();
+  const gen=gameGen;
+  clearTimeout(eventTimer);
+  eventTimer=setTimeout(()=>{
+    if(gen!==gameGen) return;
+    game.burst=null;
+    if(game.eventQueue.length) playNextEvent();
+    else { game.eventUntil=0; hideCountLabel(); drawBoard(); }
+  },dur);
+}
 function startGame(){
   gameGen++;
+  clearEventFx(); clearCountTimers();
   game.moves=[]; game.phase='playing'; game.ghostCell=null; game.ghostRot=0;
-  game.animMove=-1; game.count.scores=[0,0,0]; game.count.active=null;
+  game.animMove=-1; game.liveScores=[0,0,0]; game.levels={};
+  game.count.scores=[0,0,0]; game.count.active=null; game.count.added=0;
   $('resultPanel').classList.add('hidden');
   $('skipBtn').classList.add('hidden');
   $('controls').classList.remove('hidden');
@@ -959,14 +1169,14 @@ function updateUI(){
       : names[turn]+'が考えています…（残り'+(18-game.moves.length)+'枚）';
   }else if(game.phase==='counting'){
     $('turnInfo').textContent='🪢 チェインロープ・カウント';
-    $('msg').textContent='光のロープで模様をつないで数えます';
+    $('msg').textContent='最後にロープの長さだけ数えます';
   }
   const sc=$('scores'); sc.innerHTML='';
   for(let c=0;c<game.numPlayers;c++){
     const chip=document.createElement('div'); chip.className='scorechip';
     chip.style.color=COLORS[c].css; chip.style.borderColor=COLORS[c].css;
     chip.innerHTML=names[c]+'<span class="n">'+
-      (game.phase==='playing'?'？':game.count.scores[c])+'</span>';
+      (game.phase==='playing'?game.liveScores[c]:game.count.scores[c])+'</span>';
     sc.appendChild(chip);
   }
   $('placeBtn').disabled=!(isHumanTurn()&&game.ghostCell);
@@ -980,7 +1190,7 @@ function drawPreview(){
   const R=64, cx=cv.width/2, cy=cv.height/2;
   tileDias(cell,game.moves.length%2,game.ghostRot).forEach(d=>{
     d.move=game.moves.length;
-    const spr=galaxySprite(d.color,d.sector,false,(d.move+d.sector)%3);
+    const spr=galaxySprite(d.color,d.sector,1,(d.move+d.sector)%3);
     const size=2*GAL_R*R*0.92/0.94;
     ctx.drawImage(spr,cx+d.cx*R*0.92-size/2,cy+d.cy*R*0.92-size/2,size,size);
   });
@@ -989,16 +1199,20 @@ function drawPreview(){
   ctx.fillText(game.moves.length%2===0?'A':'B',cx,cy+7);
 }
 function placeMove(move){
+  const before=game.moves.slice();
   game.moves.push(move);
   game.animMove=game.moves.length-1; game.lastMoveAt=performance.now();
   game.ghostCell=null;
   AudioSys.se('place');
   if(navigator.vibrate) try{navigator.vibrate(12);}catch(e){}
+  detectMoveEvents(before,game.moves);
   kickAnim();
   if(game.moves.length>=18){
-    game.phase='counting'; updateUI();
+    game.phase='counting'; game.count.scores=game.liveScores.slice();
+    updateUI();
     const gen=gameGen;
-    setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },900);
+    const wait=Math.max(900,game.eventUntil-performance.now()+250);
+    setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },wait);
   }else{
     updateUI(); maybeCpu();
   }
@@ -1008,6 +1222,7 @@ function maybeCpu(){
   const turn=game.moves.length%game.numPlayers;
   if(turn===0) return;
   const gen=gameGen, atMoves=game.moves.length, atMode=mode;
+  const wait=Math.max(520,game.eventUntil-performance.now()+180);
   setTimeout(()=>{
     if(gen!==gameGen||mode!==atMode||game.phase!=='playing'||game.moves.length!==atMoves) return;
     if(game.moves.length%game.numPlayers!==turn) return;
@@ -1018,7 +1233,7 @@ function maybeCpu(){
       if(gen!==gameGen||mode!==atMode||game.phase!=='playing'||game.moves.length!==atMoves) return;
       game.ghostCell=null; placeMove(mv);
     },420);
-  },520);
+  },wait);
 }
 /* 入力 */
 boardCv.addEventListener('pointerdown',e=>{
@@ -1044,30 +1259,29 @@ function confirmPlace(){
   placeMove(move);
 }
 $('placeBtn').onclick=()=>{ AudioSys.init(); confirmPlace(); };
-$('btnRotL').onclick=()=>{ if(game.phase!=='playing')return; game.ghostRot=(game.ghostRot+5)%6; AudioSys.se('rotate',-1); updateUI(); kickAnim(); };
-$('btnRotR').onclick=()=>{ if(game.phase!=='playing')return; game.ghostRot=(game.ghostRot+1)%6; AudioSys.se('rotate',1); updateUI(); kickAnim(); };
+$('btnRotL').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return; game.ghostRot=(game.ghostRot+5)%6; AudioSys.se('rotate',-1); updateUI(); kickAnim(); };
+$('btnRotR').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return; game.ghostRot=(game.ghostRot+1)%6; AudioSys.se('rotate',1); updateUI(); kickAnim(); };
 
-/* ================= 最後のカウント演出 ================= */
-const PAT_LABEL={RADIANCE:'✦ ラジアン',STRAIGHT:'― ストレート',SET:'⬡ セット'};
+/* ================= 最後のカウント演出（ロープ長だけ） ================= */
 function startCounting(){
   if(game.phase!=='counting'||game.moves.length<18) return;
+  clearEventFx();
+  refreshBoardState();
   const {patterns}=findPatterns(game.moves);
-  const seq=[];
-  for(let col=0;col<game.numPlayers;col++){
-    const ps=patterns.filter(p=>p.color===col);
-    /* チェインの成分ごとにまとめる */
-    const seen=new Set();
-    ps.forEach(p=>{
-      if(seen.has(p)) return;
-      const comp=ps.filter(q=>q.comp===p.comp);
-      comp.forEach(q=>seen.add(q));
-      seq.push({color:col,patterns:comp,chain:p.chain});
-    });
-  }
-  game.count.seq=seq; game.count.idx=0; game.count.scores=[0,0,0];
+  const seq=[], seen=new Set();
+  patterns.forEach(p=>{
+    if(!p.chain||p.color>=game.numPlayers||seen.has(p.comp)) return;
+    seen.add(p.comp);
+    seq.push({color:p.color,ropePts:p.ropePts,ropeDias:p.ropeDias,ropeVerts:p.ropeVerts});
+  });
+  /* 小さいロープから数え、一番長いロープを最後の逆転要素にする */
+  seq.sort((a,b)=>a.ropePts-b.ropePts||a.color-b.color);
+  game.count.seq=seq; game.count.idx=0;
+  game.count.scores=game.liveScores.slice(); game.count.active=null; game.count.added=0;
   $('controls').classList.add('hidden');
-  $('skipBtn').classList.remove('hidden');
+  if(seq.length) $('skipBtn').classList.remove('hidden');
   updateUI(); kickAnim();
+  if(!seq.length){ finishCounting(); return; }
   nextCountGroup();
 }
 let countTimers=[];
@@ -1078,34 +1292,50 @@ function nextCountGroup(){
   if(game.count.idx>=seq.length){ finishCounting(); return; }
   const group=seq[game.count.idx];
   const names=playerNames();
-  let delay=350;
-  if(group.chain){
-    showCountLabel('🪢 '+names[group.color]+'のチェイン！',COLORS[group.color].css);
-    AudioSys.se('chain'); delay=1100;
-  }
-  group.patterns.forEach((pat,i)=>{
-    countTimers.push(setTimeout(()=>{
-      game.count.active=pat; game.count.ropeT=0;
-      const t0=performance.now();
-      const anim=now=>{
-        game.count.ropeT=Math.min(1,(now-t0)/650);
-        drawBoard(now);
-        if(game.count.ropeT<1&&game.phase==='counting') requestAnimationFrame(anim);
-      };
-      requestAnimationFrame(anim);
-      showCountLabel(PAT_LABEL[pat.type]+' ＋'+pat.pts,COLORS[pat.color].css);
-      AudioSys.se('count');
-      game.count.scores[pat.color]+=pat.pts;
-      updateUI();
-    },delay+i*1250));
-  });
+  const isLast=game.count.idx===seq.length-1;
   countTimers.push(setTimeout(()=>{
-    game.count.active=null; hideCountLabel(); drawBoard();
-    game.count.idx++; nextCountGroup();
-  },delay+group.patterns.length*1250+350));
+    game.count.active=group; game.count.ropeT=0; game.count.added=0;
+    showCountLabel('🪢 '+names[group.color]+'のロープ ＋'+group.ropePts,
+      COLORS[group.color].css);
+    AudioSys.se(isLast?'chain':'yaku');
+    const dur=REDUCED_MOTION?500:Math.max(950,group.ropePts*300);
+    const t0=performance.now(), gen=gameGen;
+    const anim=now=>{
+      if(gen!==gameGen||game.phase!=='counting'||game.count.active!==group) return;
+      game.count.ropeT=Math.min(1,(now-t0)/dur);
+      const counted=Math.floor(game.count.ropeT*group.ropePts+1e-6);
+      if(counted>game.count.added){
+        game.count.scores[group.color]+=counted-game.count.added;
+        game.count.added=counted;
+        AudioSys.se('count');
+        updateUI();
+      }
+      drawBoard(now);
+      if(game.count.ropeT<1) requestAnimationFrame(anim);
+    };
+    requestAnimationFrame(anim);
+    countTimers.push(setTimeout(()=>{
+      if(gen!==gameGen||game.phase!=='counting') return;
+      if(game.count.added<group.ropePts){
+        game.count.scores[group.color]+=group.ropePts-game.count.added;
+        game.count.added=group.ropePts;
+      }
+      game.count.active=null; hideCountLabel(); updateUI(); drawBoard();
+      game.count.idx++; nextCountGroup();
+    },dur+520));
+  },420));
 }
 function showCountLabel(text,color){
   const el=$('countLabel'); el.textContent=text; el.style.color=color; el.style.opacity=1;
+  el.style.fontSize=Math.min(30,innerWidth*0.07,(innerWidth-20)/Math.max(8,text.length*0.98))+'px';
+  /* 盤に重ならない位置へ: 縦は盤の上、横は左の空きスペース */
+  const r=boardCv.getBoundingClientRect();
+  if(innerWidth>innerHeight&&r.left>190){
+    el.style.left=(r.left/2)+'px'; el.style.top='46%';
+  }else{
+    el.style.left='50%';
+    el.style.top=Math.max(104,r.top-46)+'px';
+  }
 }
 function hideCountLabel(){ $('countLabel').style.opacity=0; }
 $('skipBtn').onclick=()=>{
@@ -1117,6 +1347,7 @@ $('skipBtn').onclick=()=>{
 function finishCounting(){
   clearCountTimers();
   game.phase='result'; game.count.active=null;
+  $('turnInfo').textContent='結果'; $('msg').textContent='';
   $('skipBtn').classList.add('hidden');
   hideCountLabel(); updateUI(); drawBoard();
   const names=playerNames(), scores=game.count.scores;
@@ -1128,7 +1359,9 @@ function finishCounting(){
       const n=ps.filter(p=>p.type===t).length;
       return n?PAT_LABEL[t].slice(2)+'×'+n:null;
     }).filter(Boolean).join('・')||'模様なし';
-    const chain=ps.some(p=>p.chain)?'　🪢チェイン！':'';
+    const ropeSeen=new Set(); let ropePts=0;
+    ps.forEach(p=>{ if(p.chain&&!ropeSeen.has(p.comp)){ ropeSeen.add(p.comp); ropePts+=p.ropePts; } });
+    const chain=ropePts?'<br><span style="white-space:nowrap">🪢ロープ＋'+ropePts+'</span>':'';
     const row=document.createElement('div'); row.className='prow';
     row.innerHTML='<span><span class="chip" style="background:'+COLORS[c].css+';color:'+COLORS[c].css+'"></span>'+
       names[c]+'<br><small>'+detail+chain+'</small></span><b>'+scores[c]+'点</b>';
@@ -1172,14 +1405,14 @@ $('inviteCopy').onclick=async()=>{
 };
 function goHome(){
   gameGen++;
-  clearCountTimers(); game.phase='idle'; game.count.active=null; game.ghostCell=null; hideCountLabel();
+  clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.ghostCell=null;
   $('resultPanel').classList.add('hidden'); $('skipBtn').classList.add('hidden');
   $('controls').classList.remove('hidden');
   AudioSys.startBgm(); show('menu');
 }
 $('btnHome').onclick=()=>{
   AudioSys.se('button');
-  if(game.phase==='playing')
+  if(game.phase==='playing'||game.phase==='counting')
     askConfirm(mode==='online'?'対戦をやめて部屋を出る？':'対戦をやめる？',()=>{
       if(mode==='online') leaveRoom(true);
       goHome();
@@ -1207,7 +1440,7 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ================= オンライン（Supabase Realtime） ================= */
 const SB_URL='https://dyclzavipuynrpaqaxje.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5Y2x6YXZpcHV5bnJwYXFheGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk2NzIsImV4cCI6MjExMTk2NTY3Mn0.GwrsPCGrNlZVSmiT2WVqwu2qpRjnQ5J7ogKU0xf4stQ';
-const RULE_VERSION=1;
+const RULE_VERSION=2; /* G: 対局中加点＋ロープ長加点 */
 let NET=null, inviteParams=null;
 try{
   const q=new URLSearchParams(location.search);
@@ -1333,7 +1566,7 @@ function onPeers(net){
   const others=Object.values(net.peers);
   net.full=!net.authority&&others.length>=2;
   let opp=others.find(p=>p.instanceId===net.oppInstanceId);
-  if(!opp&&!net.oppInstanceId)
+  if(!opp&&(!net.oppInstanceId||!net.started))
     opp=net.authority?others[0]:(others.find(p=>p.role==='host')||others[0]);
   if(opp){
     clearTimeout(net.goneTimer); net.goneTimer=null;
@@ -1354,9 +1587,9 @@ function onPeers(net){
       net.goneTimer=null;
       if(NET===net&&!(goneId&&net.peers[goneId])){
         toast('相手が部屋を出ました');
-        net.oppName=''; net.oppInstanceId=null; net.started=false; updateOnlineUI();
+        net.oppName=''; net.oppInstanceId=null; net.started=false; updateOnlineUI(); onPeers(net);
         if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
-          gameGen++; clearCountTimers(); game.phase='idle'; game.count.active=null;
+          gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null;
           hideCountLabel(); $('skipBtn').classList.add('hidden');
           $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden');
           show('onlineMenu');
@@ -1375,20 +1608,24 @@ function netSend(msg){
 }
 function broadcastState(){
   if(!NET||!NET.authority) return;
-  netSend({type:'state',round:NET.round,moves:game.moves,guest:NET.oppInstanceId});
+  netSend({type:'state',round:NET.round,moves:game.moves,guest:NET.oppInstanceId,ruleVersion:RULE_VERSION});
 }
 function applyOnlineMoves(moves){
-  const prev=game.moves.length;
+  const before=game.moves.slice();
+  const prev=before.length;
   game.moves=moves;
   if(moves.length>prev){
     game.animMove=moves.length-1; game.lastMoveAt=performance.now();
-    AudioSys.se('place'); kickAnim();
-  }
+    AudioSys.se('place');
+    detectMoveEvents(before,game.moves);
+    kickAnim();
+  }else refreshBoardState();
   game.ghostCell=null;
   if(moves.length>=18&&game.phase==='playing'){
-    game.phase='counting'; updateUI();
+    game.phase='counting'; game.count.scores=game.liveScores.slice(); updateUI();
     const gen=gameGen;
-    setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },900);
+    const wait=Math.max(900,game.eventUntil-performance.now()+250);
+    setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },wait);
   }else updateUI();
 }
 function onNetMessage(net,msg){
@@ -1404,18 +1641,20 @@ function onNetMessage(net,msg){
     if(msg.ruleVersion!==undefined) net.peerRuleVersion=msg.ruleVersion;
     updateOnlineUI();
   }else if(msg.type==='start'&&!net.authority){
+    if(msg.ruleVersion!==undefined&&msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
     net.started=true; net.round=msg.round||0; net.rematch=[false,false];
     mode='online'; game.numPlayers=2; AudioSys.startBgm(); startGame();
     if(Array.isArray(msg.moves)) applyOnlineMoves(msg.moves);
   }else if(msg.type==='state'&&!net.authority){
+    if(msg.ruleVersion!==undefined&&msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
     if(!net.started){ net.started=true; mode='online'; game.numPlayers=2; startGame(); }
     if(Array.isArray(msg.moves)) applyOnlineMoves(msg.moves);
   }else if(msg.type==='intent'&&net.authority&&msg.from===net.oppInstanceId){
     const mv=msg.move;
     if(game.phase!=='playing'||game.moves.length%2!==1) return;
-    if(!mv||!CELL_BY_ID[mv.cell]||mv.cell==='0,0') return;
+    if(!mv||typeof mv.cell!=='string'||!Object.prototype.hasOwnProperty.call(CELL_BY_ID,mv.cell)||mv.cell==='0,0') return;
     if(game.moves.some(m=>m.cell===mv.cell)) return;
-    if(mv.type!==game.moves.length%2||!(mv.rot>=0&&mv.rot<6)) return;
+    if(mv.type!==game.moves.length%2||!Number.isInteger(mv.rot)||mv.rot<0||mv.rot>=6) return;
     placeMove({cell:mv.cell,type:mv.type,rot:mv.rot});
     broadcastState();
   }else if(msg.type==='rematch'){
@@ -1427,7 +1666,7 @@ function onNetMessage(net,msg){
     net.oppName=''; net.oppInstanceId=null; net.started=false; net.rematch=[false,false];
     updateOnlineUI();
     if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
-      gameGen++; clearCountTimers(); game.phase='idle'; game.count.active=null;
+      gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null;
       hideCountLabel(); $('skipBtn').classList.add('hidden');
       $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden');
       show('onlineMenu');
@@ -1445,10 +1684,10 @@ function netSendIntent(move){
   }
 }
 function startOnlineRound(){
-  if(!NET||!NET.authority) return;
+  if(!NET||!NET.authority||NET.peerRuleVersion!==RULE_VERSION) return;
   NET.round++; NET.started=true; NET.rematch=[false,false];
   mode='online'; game.numPlayers=2; AudioSys.startBgm();
-  netSend({type:'start',round:NET.round,moves:[],guest:NET.oppInstanceId});
+  netSend({type:'start',round:NET.round,moves:[],guest:NET.oppInstanceId,ruleVersion:RULE_VERSION});
   startGame();
 }
 function netRematch(){
