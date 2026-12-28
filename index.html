@@ -151,7 +151,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v2.0</div>
+<div class="version">v2.1</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen" tabindex="0" role="button" aria-label="タップしてはじめる">
@@ -877,6 +877,8 @@ function diaPath(ctx,d,scale){
    細いひし形ラインだけ残す。盤の半透明塗りはなく、後ろの黒い宇宙が透ける。
    A案: 配置段階（Lv1）は「銀河の子供」として役の46%の大きさ・不透明度72%・
    ガス弱めで小さく控えめにし、役（Lv2/3）で100%に大きく育って光る差をつける。
+   2026-12-28 視認性調整: 色が見えにくいとのことで、子供・役とも明るさ／ガスの濃さ／
+   ひし形ラインをそれぞれ1段階上げた。大きさ（46%→100%）と明暗の比率は保つ。
    スプライトは事前描画: 正準銀河（色3×Lv3×粒3種）をセクター方向に回し、
    距離ベースの縁フェードマスク（色3×セクター6×Lv3×粒3種でキャッシュ）。 */
 const GALAXY_SPRITES={}, GAL_CANON={}, GAL_MASKS={};
@@ -903,13 +905,13 @@ function star4(ctx,x,y,r,c,a){
   ctx.restore();
 }
 /* Q案パラメータ（make_galaxy_edge_fade.py の Q と同じ） */
-const GAL_Q={flat:0.54,twist:6*Math.PI,exp:0.88,width:0.080,knots:48,rp:1.55,gas:1.05,reach:0.86,fade:0.22};
-/* A案の子供銀河（提案A: 子供46%・不透明度72%・ガス0.55 → 役100%・ガス1.05） */
-const GAL_CHILD={scale:0.46,alpha:0.72,gas:0.55};
+const GAL_Q={flat:0.54,twist:6*Math.PI,exp:0.88,width:0.080,knots:48,rp:1.55,gas:1.28,reach:0.86,fade:0.22};
+/* A案の子供銀河（子供46%・不透明度84%・ガス0.68 → 役100%・ガス1.28） */
+const GAL_CHILD={scale:0.46,alpha:0.84,gas:0.68};
 const GAL_COLORS=[
-  {neb:[70,140,255],star:[120,180,255],core:[255,250,235],knot:[150,200,255],line:[140,190,255]},
-  {neb:[255,90,80],star:[255,150,130],core:[255,246,225],knot:[255,150,140],line:[255,150,140]},
-  {neb:[255,190,60],star:[255,205,95],core:[255,252,235],knot:[255,215,110],line:[255,215,120]}
+  {neb:[45,125,255],star:[95,170,255],core:[255,250,235],knot:[130,190,255],line:[120,180,255]},
+  {neb:[255,65,55],star:[255,130,110],core:[255,246,225],knot:[255,130,120],line:[255,130,120]},
+  {neb:[255,175,25],star:[255,195,65],core:[255,252,235],knot:[255,205,85],line:[255,205,95]}
 ];
 /* スプライト座標: 1単位=盤の1（boardScale px）。中心=ダイア中心、半径GAL_R単位の正方形 */
 const GAL_R=1.02, GAL_PX=192;
@@ -939,7 +941,7 @@ function galaxyCanon(color,level,variant){
   const ctx=cv.getContext('2d');
   const U=GAL_PX/(2*GAL_R), cx=GAL_PX/2, cy=GAL_PX/2,
         R=GAL_RG*U*(child?GAL_CHILD.scale:1);
-  const boost=[0,1,1.16,1.36][level];
+  const boost=[0,1.18,1.37,1.60][level]; /* 子供・役とも1段階明るく、比率は従来どおり */
   const grainScale=child?0.82:1; /* 子供でも粒が潰れないよう、大きさは比例より少しだけ小さく */
   const rng=mulberry32(91000+variant*104729+color*7919);
   const gauss=()=>{ let u=0; while(!u) u=rng();
@@ -1093,7 +1095,7 @@ function diaLine(ctx,d,alpha,scale,level){
   ctx.save();
   ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
   diaPath(ctx,d,scale||1);
-  ctx.strokeStyle=rgba(c.line,level>=2?0.80:0.42);
+  ctx.strokeStyle=rgba(c.line,level>=2?0.92:0.56);
   ctx.lineWidth=1.1; ctx.lineJoin='round'; ctx.stroke();
   ctx.restore();
 }
@@ -1685,7 +1687,7 @@ function drawPreview(){
       i?ctx.lineTo(x,y):ctx.moveTo(x,y);
     });
     ctx.closePath();
-    ctx.strokeStyle=rgba(GAL_COLORS[d.color].line,0.42); /* プレビューも子供銀河 */
+    ctx.strokeStyle=rgba(GAL_COLORS[d.color].line,0.56); /* プレビューも子供銀河 */
     ctx.lineWidth=1.4; ctx.lineJoin='round'; ctx.stroke();
   });
   ctx.fillStyle='rgba(255,255,255,0.92)';
