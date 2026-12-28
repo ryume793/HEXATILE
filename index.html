@@ -151,10 +151,10 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.9</div>
+<div class="version">v2.0</div>
 
 <!-- 入口 -->
-<div id="gate" class="screen">
+<div id="gate" class="screen" tabindex="0" role="button" aria-label="タップしてはじめる">
   <h1 class="title">GALAXERTILE</h1>
   <div class="tap">タップしてはじめる</div>
   <div class="footer"><span id="gateCount"></span></div>
@@ -620,6 +620,38 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ (this._m=this._m||{})[k]=v; } }
 };
 let toastTimer=null;
+let lastInteractAt=0;
+document.addEventListener('pointerdown',()=>{ lastInteractAt=performance.now(); },{passive:true,capture:true});
+/* タップ即応: click待ち・スクロール判定での取りこぼしを避ける。
+   down=true は押した瞬間（回転など取り消せる操作）、既定は離した瞬間に
+   移動量が小さい時だけ発火（メニューのスクロールでは発火しない）。
+   キーボード操作（detail=0のclick）も従来どおり効く。 */
+function fastTap(el,handler,opts){
+  const down=!!(opts&&opts.down);
+  let rec=null,lastFast=0;
+  const fire=e=>{ lastFast=performance.now(); handler(e); };
+  el.addEventListener('pointerdown',e=>{
+    if(e.button>0||el.disabled) return;
+    const btn=e.target.closest?e.target.closest('button'):null;
+    rec={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),btn};
+    if(down){ e.preventDefault(); fire(e); }
+  });
+  el.addEventListener('pointerup',e=>{
+    if(down||!rec||e.pointerId!==rec.id) return;
+    const r=rec; rec=null;
+    if(el.disabled) return;
+    const btn=e.target.closest?e.target.closest('button'):null;
+    if(r.btn&&btn!==r.btn) return;
+    if(Math.hypot(e.clientX-r.x,e.clientY-r.y)>28) return;
+    e.preventDefault(); fire(e);
+  });
+  el.addEventListener('pointercancel',()=>{ rec=null; });
+  el.addEventListener('click',e=>{
+    if(e.detail===0){ handler(e); return; } /* キーボードは常に効く */
+    if(performance.now()-lastFast<800){ e.preventDefault(); e.stopPropagation(); return; }
+    if(!window.PointerEvent) handler(e);
+  });
+}
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600);
@@ -648,6 +680,7 @@ const AudioSys = {
       const wet=this.ctx.createGain(); wet.gain.value=0.25;
       this.echo=this.ctx.createGain(); this.echo.connect(delay); delay.connect(fb); fb.connect(delay);
       delay.connect(wet); wet.connect(this.master);
+      this._noise(); /* 初回回転・配置でノイズ生成が引っかからないよう先に作る */
     }catch(e){}
   },
   tone(freq,dur,type,vol,when,echo){
@@ -664,7 +697,7 @@ const AudioSys = {
   _noiseBuf:null,
   _noise(){
     if(!this._noiseBuf){
-      const len=this.ctx.sampleRate;
+      const len=Math.floor(this.ctx.sampleRate*0.5);
       this._noiseBuf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
       const d=this._noiseBuf.getChannelData(0);
       for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
@@ -764,8 +797,8 @@ function toggleSound(){
     if(game.phase!=='result'&&$('gate').classList.contains('hidden')) AudioSys.startBgm();
     AudioSys.se('button'); }
 }
-$('btnSound').onclick=toggleSound;
-$('btnSoundMenu').onclick=toggleSound;
+fastTap($('btnSound'),toggleSound);
+fastTap($('btnSoundMenu'),toggleSound);
 updateSoundBtn();
 
 /* ================= 星空 ================= */
@@ -883,6 +916,17 @@ const GAL_R=1.02, GAL_PX=192;
 const GAL_RG=0.485*Math.sqrt(3)*1.04*GAL_Q.reach; /* 銀河半径（単位）≒0.752。鋭角まで約87% */
 function galRR(t){ return 0.03+0.97*Math.pow(t,GAL_Q.rp); }
 function galAngle(arm,t){ return arm*Math.PI+GAL_Q.twist*Math.pow(t,GAL_Q.exp); }
+const GAL_BLOBS={};
+function galaxyBlob(col){
+  const key=col.join(',');
+  if(GAL_BLOBS[key]) return GAL_BLOBS[key];
+  const cv=document.createElement('canvas'); cv.width=cv.height=64;
+  const ctx=cv.getContext('2d');
+  const g=ctx.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,rgba(col,1)); g.addColorStop(0.55,rgba(col,0.42)); g.addColorStop(1,rgba(col,0));
+  ctx.fillStyle=g; ctx.fillRect(0,0,64,64);
+  GAL_BLOBS[key]=cv; return cv;
+}
 /* 正準銀河（長い対角線が横向き）。Lv1=子供（46%・ガス弱め）、Lv2/3=役（100%）。
    粒の配置の種はレベルで変えないので、子供→役で同じ銀河が育って見える */
 function galaxyCanon(color,level,variant){
@@ -902,52 +946,60 @@ function galaxyCanon(color,level,variant){
     return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng()); };
   const pt=(r,th,jit)=>[cx+r*Math.cos(th)*R+gauss()*(jit||0),
                         cy+r*Math.sin(th)*R*p.flat+gauss()*(jit||0)*0.7];
-  /* ガス: 腕に沿った淡い星雲＋中心のガス状の色（外ほど薄く） */
+  /* ガス: 腕に沿った淡い星雲＋中心のガス状の色（外ほど薄く）。
+     勾配を150個作るとスマホで長く固まるので、柔らかい円スプライトの
+     拡大縮小で同じ見た目を安く描く（2026-12-28 反応改善） */
   ctx.save(); ctx.globalCompositeOperation='lighter';
-  for(let i=0;i<150*gasAmt;i++){
+  const blob=galaxyBlob(c.neb), blobCore=galaxyBlob(mixc(c.neb,c.core,0.55));
+  for(let i=0;i<72*gasAmt;i++){
     const arm=i%2, t=Math.pow(rng(),0.85);
     const [x,y]=pt(galRR(t),galAngle(arm,t)+gauss()*0.13,R*0.025);
-    const rad=R*(0.16-0.09*t)*(0.6+rng()*0.9);
-    const a=0.085*gasAmt*Math.pow(1-t,1.2)*boost;
+    const rad=R*(0.16-0.09*t)*(0.6+rng()*0.9)*1.18;
+    const a=0.14*gasAmt*Math.pow(1-t,1.2)*boost;
     if(a<0.004) continue;
-    const g=ctx.createRadialGradient(x,y,0,x,y,rad);
-    g.addColorStop(0,rgba(c.neb,a)); g.addColorStop(1,rgba(c.neb,0));
-    ctx.save(); ctx.translate(x,y); ctx.scale(1,p.flat*1.7); ctx.translate(-x,-y);
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill(); ctx.restore();
+    ctx.globalAlpha=Math.min(1,a);
+    ctx.drawImage(blob,x-rad,y-rad*p.flat*1.7,rad*2,rad*2*p.flat*1.7);
   }
   [[0.95,0.045],[0.75,0.075],[0.55,0.11],[0.38,0.155],[0.24,0.21],[0.13,0.26]].forEach(([fr,a])=>{
-    const rad=R*fr;
-    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
-    g.addColorStop(0,rgba(mixc(c.neb,c.core,0.55),a*gasAmt*boost));
-    g.addColorStop(1,rgba(mixc(c.neb,c.core,0.55),0));
-    ctx.save(); ctx.translate(cx,cy); ctx.scale(1,Math.max(p.flat,0.36)); ctx.translate(-cx,-cy);
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill(); ctx.restore();
+    const rad=R*fr*1.18, sy=Math.max(p.flat,0.36);
+    ctx.globalAlpha=Math.min(1,a*gasAmt*boost);
+    ctx.drawImage(blobCore,cx-rad,cy-rad*sy,rad*2,rad*2*sy);
   });
+  ctx.globalAlpha=1;
   ctx.restore();
+  /* 星粒は色・透明度の近いもの同士でまとめて1回で塗る（数千回のfill回避） */
+  const grainBuckets=new Map();
   const grain=(x,y,r,col,a)=>{
     if(a<=0.004||r<=0) return;
-    ctx.beginPath(); ctx.arc(x,y,r,0,7);
-    ctx.fillStyle=rgba(col,Math.min(1,a)); ctx.fill();
+    a=Math.min(1,a);
+    const key=col[0]+','+col[1]+','+col[2]+'|'+Math.round(a*14);
+    let b=grainBuckets.get(key);
+    if(!b){ b={col,a:Math.round(a*14)/14,path:new Path2D()}; grainBuckets.set(key,b); }
+    b.path.moveTo(x+r,y); b.path.arc(x,y,r,0,7);
+  };
+  const flushGrains=()=>{
+    grainBuckets.forEach(b=>{ ctx.fillStyle=rgba(b.col,b.a); ctx.fill(b.path); });
+    grainBuckets.clear();
   };
   /* 腕の背骨: 3周して鋭角へ繋がる細い星粒の流れ */
-  for(let arm=0;arm<2;arm++) for(let i=0;i<(child?420:650);i++){
-    const t=i/((child?420:650)-1);
+  for(let arm=0;arm<2;arm++) for(let i=0;i<(child?240:340);i++){
+    const t=i/((child?240:340)-1);
     const [x,y]=pt(galRR(t),galAngle(arm,t),R*0.006*(0.4+t));
     grain(x,y,(1.1-0.5*t)*0.62*grainScale,mixc(c.star,[255,255,255],0.18),
       0.30*Math.pow(1-t,1.2)*boost);
   }
   /* 星粒 */
-  for(let i=0;i<(child?1500:3400);i++){
+  for(let i=0;i<(child?850:1500);i++){
     const arm=Math.floor(rng()*2), t=Math.pow(rng(),0.70);
     const spread=p.width*(0.55+1.25*t);
     const [x,y]=pt(galRR(t),galAngle(arm,t)+gauss()*spread*0.55,R*0.010);
     if(x<0||x>=GAL_PX||y<0||y>=GAL_PX) continue;
     const fade=Math.pow(1-t,1.1), bright=Math.pow(rng(),2.0);
-    const a=(0.16+0.84*bright*(0.35+0.65*fade))*boost;
+    const a=(0.20+0.90*bright*(0.35+0.65*fade))*boost;
     grain(x,y,(0.45+1.35*bright)*0.62*grainScale,mixc(c.star,[255,255,255],bright*0.28),a);
   }
   /* 淡い野の星粒 */
-  for(let i=0;i<(child?130:320);i++){
+  for(let i=0;i<(child?110:240);i++){
     const t=Math.pow(rng(),0.6);
     const [x,y]=pt(0.06+0.94*t,rng()*2*Math.PI);
     if(x<0||x>=GAL_PX||y<0||y>=GAL_PX) continue;
@@ -959,17 +1011,19 @@ function galaxyCanon(color,level,variant){
     const [x,y]=pt(galRR(t),galAngle(arm,t)+gauss()*0.06,R*0.008);
     grain(x,y,(1.3+rng()*1.5)*0.68*grainScale,mixc(c.knot,[255,255,255],0.30),0.95*(1-t)*boost);
   }
+  flushGrains();
   /* 核 */
   ctx.save(); ctx.globalCompositeOperation='lighter';
+  const coreBlob=galaxyBlob(c.core);
   [[0.13,0.42],[0.07,0.72],[0.034,1]].forEach(([fr,a])=>{
-    const rad=R*fr*(1+0.16*(level-1));
-    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
-    g.addColorStop(0,rgba(c.core,Math.min(1,a*boost))); g.addColorStop(1,rgba(c.core,0));
-    ctx.save(); ctx.translate(cx,cy); ctx.scale(1,0.52); ctx.translate(-cx,-cy);
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill(); ctx.restore();
+    const rad=R*fr*(1+0.16*(level-1))*1.18;
+    ctx.globalAlpha=Math.min(1,a*boost);
+    ctx.drawImage(coreBlob,cx-rad,cy-rad*0.52,rad*2,rad*2*0.52);
   });
+  ctx.globalAlpha=1;
   ctx.restore();
   grain(cx,cy,1.5*grainScale,[255,255,255],1);
+  flushGrains();
   /* 役レベルアップ: 軌道リング（ひし形の中に収め、縁フェードにもかかる） */
   if(level>=2){
     for(let i=0;i<level-1;i++){
@@ -1003,7 +1057,7 @@ function galaxyMask(sector){
   const cv=document.createElement('canvas'); cv.width=cv.height=GAL_PX;
   const ctx=cv.getContext('2d');
   ctx.translate(GAL_PX/2,GAL_PX/2); ctx.scale(U,U);
-  const steps=26; let prev=0;
+  const steps=16; let prev=0;
   for(let i=1;i<=steps;i++){
     const t=i/steps, dist=GAL_Q.fade*t;
     const f=1-dist/inr;
@@ -1172,27 +1226,49 @@ function birthProgress(now){
   return clamp01((now-game.birth.started)/BIRTH_MS);
 }
 const REDUCED_MOTION=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-/* 銀河スプライトをアイドル時に先行生成し、配置・役成立の瞬間の引っかかりを防ぐ */
+/* 銀河スプライトをアイドル時に先行生成し、配置・役成立の瞬間の引っかかりを防ぐ。
+   ただし先行生成そのものがタイトル／回転の反応を悪くしていた（2026-12-28 梅田さん報告）ので、
+   1回に1枚だけ・タップ直後とアニメーション中は休む・操作を最優先にする。 */
 (function prewarmGalaxy(){
   const queue=[];
-  [1,2,3].forEach(lv=>{ for(let c=0;c<3;c++) for(let v=0;v<3;v++) queue.push([c,lv,v]); });
-  const step=deadline=>{
-    /* idle期限の範囲で複数枚作り、急いで始めても配置時の引っかかりを減らす */
-    const t0=performance.now();
-    while(queue.length){
-      const item=queue.shift();
-      galaxyCanon(item[0],item[1],item[2]);
-      const left=deadline&&deadline.timeRemaining?deadline.timeRemaining():12-(performance.now()-t0);
-      if(left<4) break;
-    }
-    if(!queue.length) return;
-    if(window.requestIdleCallback) requestIdleCallback(step,{timeout:1200});
-    else setTimeout(step,60);
+  const canon=lv=>{ for(let c=0;c<3;c++) for(let v=0;v<3;v++) queue.push(()=>galaxyCanon(c,lv,v)); };
+  const sprites=lv=>{ for(let sec=0;sec<6;sec++) for(let c=0;c<3;c++) for(let v=0;v<3;v++)
+    queue.push(()=>galaxySprite(c,sec,lv,v)); };
+  canon(1);
+  for(let sec=0;sec<6;sec++) queue.push(()=>galaxyMask(sec));
+  canon(2); canon(3); sprites(1); sprites(2); sprites(3);
+  let lastStepAt=0;
+  const schedule=delay=>{
+    /* requestIdleCallbackのtimeoutは「遅らせる」意味ではないので、
+       間隔はsetTimeoutで強制してからアイドルを待つ */
+    setTimeout(()=>{
+      if(window.requestIdleCallback) requestIdleCallback(step,{timeout:1200});
+      else step();
+    },delay||110);
   };
-  if(window.requestIdleCallback) requestIdleCallback(step,{timeout:1200});
-  else setTimeout(step,400);
+  const step=()=>{
+    if(!queue.length) return;
+    const now=performance.now();
+    const busy=document.hidden||now-lastInteractAt<600||now-lastStepAt<110||
+      (typeof rafId!=='undefined'&&rafId)||game.birth||game.burst||game.phase==='counting';
+    if(busy){ schedule(300); return; }
+    lastStepAt=now;
+    queue.shift()();
+    schedule(110);
+  };
+  /* 起動直後（タイトルを触る頃）は何もしない */
+  setTimeout(()=>schedule(90),700);
 })();
 /* 役成立時の優しい瞬き: 細く薄い色の光だけ、白芯なし。約1.6秒周期 */
+const BURST_OFFS={};
+function burstOffsets(d){
+  const key=(d.id||0)+'-'+(d.move||0);
+  if(BURST_OFFS[key]) return BURST_OFFS[key];
+  const rng=mulberry32(5000+(d.id||0)*97+(d.move||0)*13);
+  const list=[];
+  for(let k=0;k<11;k++) list.push([rng()*2*Math.PI,0.36+rng()*0.45,rng()]);
+  BURST_OFFS[key]=list; return list;
+}
 function drawGentleBurst(d,now,envelope){
   const col=COLORS[d.color], cx=BX(d.cx), cy=BY(d.cy);
   const phase=REDUCED_MOTION?0.55:0.5+0.5*Math.sin(now/1600*2*Math.PI);
@@ -1220,12 +1296,12 @@ function drawGentleBurst(d,now,envelope){
     bctx.lineWidth=1; bctx.stroke();
   }
   /* 小さな星粒（個々に位相をずらして瞬く） */
-  const rng=mulberry32(5000+(d.id||0)*97+(d.move||0)*13);
+  const offs=burstOffsets(d);
   for(let k=0;k<11;k++){
-    const ang=rng()*2*Math.PI, dist=boardScale*(0.36+rng()*0.45);
+    const ang=offs[k][0], dist=boardScale*offs[k][1];
     const x=cx+Math.cos(ang)*dist, y=cy+Math.sin(ang)*dist;
     const tw=REDUCED_MOTION?0.6:0.35+0.65*Math.abs(Math.sin(now/1600*Math.PI+k*1.7));
-    if(rng()<0.5){
+    if(offs[k][2]<0.5){
       const r=boardScale*0.055*tw;
       bctx.beginPath();
       bctx.moveTo(x-r,y); bctx.lineTo(x+r,y);
@@ -1239,10 +1315,60 @@ function drawGentleBurst(d,now,envelope){
   }
   bctx.restore();
 }
+let diasCacheKey=null,diasCache=null;
+let staticBoardCv=null,staticBoardKey='';
+function renderBoardBase(ctx,dias){
+  CELLS.forEach(c=>{
+    hexPath(ctx,BX(c.x),BY(c.y),boardScale*0.995);
+    if(c.id==='0,0'){
+      ctx.strokeStyle='rgba(220,232,255,0.65)'; ctx.lineWidth=1.3; ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,0.92)';
+      ctx.font=(boardScale*0.40)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('✦',BX(0),BY(0)+1);
+    }else{
+      ctx.strokeStyle='rgba(95,120,175,0.38)'; ctx.lineWidth=1.1; ctx.stroke();
+    }
+  });
+  dias.forEach(d=>drawDia(ctx,d,1,1,game.levels[d.id]||1));
+}
+function cachedDias(){
+  const key=game.moves.map(m=>m.cell+','+m.type+','+m.rot).join('|');
+  if(key!==diasCacheKey){ diasCacheKey=key; diasCache=allDias(game.moves); }
+  return diasCache;
+}
 function drawBoard(now){
   now=now||performance.now();
   const size=boardCv.clientWidth||300;
   bctx.clearRect(0,0,size,size);
+  /* 配置済み盤面は静止画キャッシュ。ゴーストの脈動・回転のたびに
+     銀河54個を描き直さない（2026-12-28 反応改善）。
+     誕生・成長・役瞬き・カウント中は従来どおり毎フレーム描く。 */
+  const staticOK=!game.birth&&!game.grow&&!game.burst&&game.phase!=='counting';
+  if(staticOK){
+    const dias0=cachedDias();
+    const key=diasCacheKey+'|'+JSON.stringify(game.levels)+'|'+boardCv.width;
+    if(key!==staticBoardKey){
+      staticBoardKey=key;
+      if(!staticBoardCv) staticBoardCv=document.createElement('canvas');
+      staticBoardCv.width=boardCv.width; staticBoardCv.height=boardCv.height;
+      const sctx=staticBoardCv.getContext('2d');
+      const dpr=boardCv.width/size;
+      sctx.setTransform(dpr,0,0,dpr,0,0);
+      sctx.clearRect(0,0,size,size);
+      renderBoardBase(sctx,dias0);
+    }
+    bctx.drawImage(staticBoardCv,0,0,size,size);
+    if(game.phase==='playing'&&game.ghostCell&&(isHumanTurn()||mode.startsWith('cpu'))){
+      const cell=CELL_BY_ID[game.ghostCell];
+      const pulse=REDUCED_MOTION?0.82:0.72+0.2*Math.sin(now/240);
+      tileDias(cell,game.ghostType,game.ghostRot)
+        .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,1,1); });
+      hexPath(bctx,BX(cell.x),BY(cell.y),boardScale*1.0);
+      bctx.strokeStyle='rgba(255,255,255,0.35)'; bctx.lineWidth=4; bctx.stroke();
+      bctx.strokeStyle='rgba(255,255,255,0.9)'; bctx.lineWidth=2; bctx.stroke();
+    }
+    return;
+  }
   /* 盤は半透明塗りなし。後ろのクリアーな黒の宇宙が透け、細い線だけ残す */
   CELLS.forEach(c=>{
     hexPath(bctx,BX(c.x),BY(c.y),boardScale*0.995);
@@ -1250,15 +1376,14 @@ function drawBoard(now){
       bctx.strokeStyle='rgba(220,232,255,0.65)'; bctx.lineWidth=1.3;
       bctx.stroke();
       bctx.fillStyle='rgba(255,255,255,0.92)';
-      bctx.shadowColor='rgba(200,220,255,0.8)'; bctx.shadowBlur=6;
       bctx.font=(boardScale*0.40)+'px sans-serif'; bctx.textAlign='center'; bctx.textBaseline='middle';
-      bctx.fillText('✦',BX(0),BY(0)+1); bctx.shadowBlur=0;
+      bctx.fillText('✦',BX(0),BY(0)+1);
     }else{
       bctx.strokeStyle='rgba(95,120,175,0.38)'; bctx.lineWidth=1.1;
       bctx.stroke();
     }
   });
-  const dias=allDias(game.moves);
+  const dias=cachedDias();
   const active=game.phase==='counting'?game.count.active:null;
   const routeSet=active?new Set(active.ropeDias):null;
   const burst=game.burst&&now<game.burst.until?game.burst:null;
@@ -1287,8 +1412,8 @@ function drawBoard(now){
     tileDias(cell,game.ghostType,game.ghostRot)
       .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,1,1); });
     hexPath(bctx,BX(cell.x),BY(cell.y),boardScale*1.0);
-    bctx.strokeStyle='rgba(255,255,255,0.9)'; bctx.lineWidth=2;
-    bctx.shadowColor='rgba(255,255,255,0.7)'; bctx.shadowBlur=5; bctx.stroke(); bctx.shadowBlur=0;
+    bctx.strokeStyle='rgba(255,255,255,0.35)'; bctx.lineWidth=4; bctx.stroke();
+    bctx.strokeStyle='rgba(255,255,255,0.9)'; bctx.lineWidth=2; bctx.stroke();
   }
   /* 最後のチェインロープ（最長の一本道だけ） */
   if(active) drawRope(active,dias,game.count.ropeT,now);
@@ -1319,7 +1444,8 @@ function drawRope(group,dias,t,now){
       bctx.lineTo(BX(a[0]+(b[0]-a[0])*f),BY(a[1]+(b[1]-a[1])*f));
     }
     bctx.strokeStyle=style; bctx.lineWidth=w;
-    bctx.shadowColor=col.css; bctx.shadowBlur=10; bctx.stroke();
+    if(w===2.2){ bctx.shadowColor=col.css; bctx.shadowBlur=10; }
+    bctx.stroke(); bctx.shadowBlur=0;
   });
   /* 数えたダイアの核に小さな星（1・2・3…と数える目印） */
   const counted=Math.floor(total+1e-6);
@@ -1329,22 +1455,25 @@ function drawRope(group,dias,t,now){
     const r=boardScale*0.075*(REDUCED_MOTION?1:1+0.18*Math.sin(now/260+i));
     bctx.beginPath(); bctx.arc(BX(d.cx),BY(d.cy),r,0,7);
     bctx.fillStyle='rgba(255,255,255,0.92)';
-    bctx.shadowColor=col.css; bctx.shadowBlur=12; bctx.fill();
+    bctx.fill();
   });
   bctx.restore();
 }
 /* アニメーションループ（必要な時だけ回す） */
-let rafId=null;
+let rafId=null,lastDrawAt=0;
 function kickAnim(){
   if(rafId) return;
   const loop=now=>{
-    drawBoard(now);
-    const need=game.phase==='counting'||game.ghostCell||
+    const animating=game.phase==='counting'||
       (game.burst&&now<game.burst.until)||
       (game.birth&&now<game.birth.until)||
       (game.grow&&now<game.grow.until);
+    const need=animating||game.ghostCell;
+    /* ゴーストの脈動だけの時は30fpsで十分。毎フレーム盤全体を描くと
+       回転ボタンの反応まで重くなる（2026-12-28 反応改善） */
+    if(animating||now-lastDrawAt>=33){ drawBoard(now); lastDrawAt=now; }
     rafId=need?requestAnimationFrame(loop):null;
-    if(!need) drawBoard();
+    if(!need){ drawBoard(); lastDrawAt=performance.now(); }
   };
   rafId=requestAnimationFrame(loop);
 }
@@ -1519,13 +1648,21 @@ function updateUI(){
     $('turnInfo').innerHTML='<span class="yaku-name" style="--yaku-color:#ffe9a3;font-size:27px">Chain Rope</span>';
     $('msg').textContent='最後にロープの長さだけ数えます';
   }
-  const sc=$('scores'); sc.innerHTML='';
+  const sc=$('scores');
+  const chipKey=game.numPlayers+'|'+names.join('|');
+  if(sc.dataset.key!==chipKey){
+    sc.dataset.key=chipKey; sc.innerHTML='';
+    for(let c=0;c<game.numPlayers;c++){
+      const chip=document.createElement('div'); chip.className='scorechip';
+      chip.style.color=COLORS[c].css; chip.style.borderColor=COLORS[c].css;
+      chip.innerHTML=names[c]+'<span class="n"></span>';
+      sc.appendChild(chip);
+    }
+  }
   for(let c=0;c<game.numPlayers;c++){
-    const chip=document.createElement('div'); chip.className='scorechip';
-    chip.style.color=COLORS[c].css; chip.style.borderColor=COLORS[c].css;
-    chip.innerHTML=names[c]+'<span class="n">'+
-      (game.phase==='playing'?game.liveScores[c]:game.count.scores[c])+'</span>';
-    sc.appendChild(chip);
+    const nEl=sc.children[c]&&sc.children[c].querySelector('.n');
+    const val=String(game.phase==='playing'?game.liveScores[c]:game.count.scores[c]);
+    if(nEl&&nEl.textContent!==val) nEl.textContent=val;
   }
   $('placeBtn').disabled=!(isHumanTurn()&&game.ghostCell);
   drawPreview(); drawBoard();
@@ -1578,23 +1715,71 @@ function placeMove(move){
     updateUI(); maybeCpu();
   }
 }
+/* CPUの思考を少しずつ分けて計算する。一気に計算すると中盤で100ms以上、
+   つよいでは400ms以上画面とタップが固まる（2026-12-28 反応改善）。
+   評価の順序と乱数の使い方は cpuChoose と同じなので手の選び方は変わらない。 */
+function cpuChooseAsync(moves,myColor,numPlayers,level,isCancelled,cb){
+  const oppColors=[]; for(let c=0;c<numPlayers;c++) if(c!==myColor) oppColors.push(c);
+  const value=ev=>ev[myColor]-Math.max(...oppColors.map(c=>ev[c]))*0.92
+                      -(numPlayers===2?ev[2]*0.12:0);
+  const legal=legalMoves(moves), cands=[];
+  let i=0, phase=1, top=null, ti=0, oppLegal=null, oi=0, worst=Infinity, best=null, bestV=-Infinity;
+  const oppColor=(moves.length+1)%numPlayers;
+  const slice=()=>{
+    if(isCancelled()) return;
+    const t0=performance.now();
+    while(performance.now()-t0<8){
+      if(phase===1){
+        if(i>=legal.length){
+          cands.sort((a,b)=>b.v-a.v);
+          if(level===0){
+            const pool=cands.slice(0,Math.max(4,Math.floor(cands.length*0.45)));
+            cb(pool[Math.floor(Math.random()*pool.length)].m); return;
+          }
+          if(level===1||moves.length>=17){ cb(cands[0].m); return; }
+          top=cands.slice(0,10); phase=2; continue;
+        }
+        const m=legal[i++];
+        cands.push({m,v:value(evaluate(moves.concat([m]),numPlayers))+Math.random()*0.6});
+      }else{
+        if(ti>=top.length){ cb(best||cands[0].m); return; }
+        if(!oppLegal){ oppLegal=legalMoves(moves.concat([top[ti].m])); oi=0; worst=Infinity; }
+        if(oi>=oppLegal.length){
+          if(worst>bestV){ bestV=worst; best=top[ti].m; }
+          ti++; oppLegal=null; continue;
+        }
+        const next=moves.concat([top[ti].m]);
+        const ev=evaluate(next.concat([oppLegal[oi++]]),numPlayers);
+        const v=ev[myColor]-ev[oppColor]*0.92-(numPlayers===2?ev[2]*0.12:0);
+        if(v<worst) worst=v;
+      }
+    }
+    setTimeout(slice,0);
+  };
+  slice();
+}
 function maybeCpu(){
   if(game.phase!=='playing'||mode.startsWith('local')||mode==='online') return;
   const turn=game.moves.length%game.numPlayers;
   if(turn===0) return;
   const gen=gameGen, atMoves=game.moves.length, atMode=mode;
+  const alive=()=>gen===gameGen&&mode===atMode&&game.phase==='playing'&&
+    game.moves.length===atMoves&&game.moves.length%game.numPlayers===turn;
   const wait=Math.max(520,game.eventUntil-performance.now()+180);
-  setTimeout(()=>{
-    if(gen!==gameGen||mode!==atMode||game.phase!=='playing'||game.moves.length!==atMoves) return;
-    if(game.moves.length%game.numPlayers!==turn) return;
-    const mv=cpuChoose(game.moves,turn,game.numPlayers,cpuLevel);
-    /* CPUの置き場所を一瞬見せる */
-    game.ghostCell=mv.cell; game.ghostRot=mv.rot; game.ghostType=mv.type; updateUI(); kickAnim();
+  const readyAt=performance.now()+wait;
+  /* 待ち時間の間に裏で少しずつ考えておく（画面は固まらない） */
+  cpuChooseAsync(game.moves.slice(),turn,game.numPlayers,cpuLevel,()=>!alive(),mv=>{
+    if(!alive()) return;
     setTimeout(()=>{
-      if(gen!==gameGen||mode!==atMode||game.phase!=='playing'||game.moves.length!==atMoves) return;
-      game.ghostCell=null; placeMove(mv);
-    },420);
-  },wait);
+      if(!alive()) return;
+      /* CPUの置き場所を一瞬見せる */
+      game.ghostCell=mv.cell; game.ghostRot=mv.rot; game.ghostType=mv.type; updateUI(); kickAnim();
+      setTimeout(()=>{
+        if(!alive()) return;
+        game.ghostCell=null; placeMove(mv);
+      },420);
+    },Math.max(0,readyAt-performance.now()));
+  });
 }
 /* 入力 */
 boardCv.addEventListener('pointerdown',e=>{
@@ -1612,7 +1797,9 @@ boardCv.addEventListener('pointerdown',e=>{
   if(best.id==='0,0'){ toast('真ん中は島だよ'); AudioSys.se('deny'); return; }
   if(game.moves.some(m=>m.cell===best.id)){ toast('もう置いてあるよ'); AudioSys.se('deny'); return; }
   if(game.ghostCell===best.id){ confirmPlace(); return; }
-  game.ghostCell=best.id; AudioSys.se('select'); updateUI(); kickAnim();
+  game.ghostCell=best.id; AudioSys.se('select');
+  $('placeBtn').disabled=!isHumanTurn();
+  drawBoard(); kickAnim();
 });
 function confirmPlace(){
   if(!isHumanTurn()||!game.ghostCell) return;
@@ -1622,14 +1809,26 @@ function confirmPlace(){
   if(mode==='online'){ netSendIntent(move); return; }
   placeMove(move);
 }
-$('placeBtn').onclick=()=>{ AudioSys.init(); confirmPlace(); };
-$('tileSeg').addEventListener('click',e=>{
+fastTap($('placeBtn'),()=>{ AudioSys.init(); confirmPlace(); });
+fastTap($('tileSeg'),e=>{
   const b=e.target.closest('button'); if(!b||b.disabled||!isHumanTurn()) return;
   game.tileType=+b.dataset.type; game.ghostType=game.tileType;
-  AudioSys.init(); AudioSys.se('select'); updateUI(); kickAnim();
-});
-$('btnRotL').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return; game.ghostRot=(game.ghostRot+5)%6; AudioSys.se('rotate',-1); updateUI(); kickAnim(); };
-$('btnRotR').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return; game.ghostRot=(game.ghostRot+1)%6; AudioSys.se('rotate',1); updateUI(); kickAnim(); };
+  AudioSys.init(); AudioSys.se('select');
+  [...$('tileSeg').children].forEach((x,i)=>x.classList.toggle('on',i===game.tileType));
+  $('msg').textContent=(game.tileType===0?'Aタイプ':'Bタイプ')+
+    ' ― マスを選んで置こう（残り'+(18-game.moves.length)+'枚）';
+  drawPreview(); drawBoard(); kickAnim();
+},{down:true});
+/* 回転は押した瞬間に効く。盤全体の再構築（updateUI）はせず、
+   プレビューとゴーストだけ描き替える */
+function rotateGhost(dir){
+  if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return;
+  game.ghostRot=(game.ghostRot+dir+6)%6;
+  AudioSys.init(); AudioSys.se('rotate',dir);
+  drawPreview(); drawBoard(); kickAnim();
+}
+fastTap($('btnRotL'),()=>rotateGhost(-1),{down:true});
+fastTap($('btnRotR'),()=>rotateGhost(1),{down:true});
 
 /* ================= 最後のカウント演出（ロープ長だけ） ================= */
 function startCounting(){
@@ -1761,12 +1960,18 @@ function finishCounting(){
 }
 
 /* ================= メニュー ================= */
-$('gate').addEventListener('click',()=>{
+let gateEntered=false;
+function enterGate(){
+  if(gateEntered) return; gateEntered=true;
   AudioSys.init(); AudioSys.startBgm(); AudioSys.se('button');
   show(inviteParams?'onlineMenu':'menu');
   if(inviteParams) openOnline();
-},{once:true});
-$('cpuLevel').addEventListener('click',e=>{
+}
+fastTap($('gate'),enterGate);
+$('gate').addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '){ e.preventDefault(); enterGate(); }
+});
+fastTap($('cpuLevel'),e=>{
   const b=e.target.closest('button'); if(!b) return;
   cpuLevel=+b.dataset.lv;
   [...$('cpuLevel').children].forEach(x=>x.classList.toggle('on',x===b));
@@ -1776,13 +1981,13 @@ function startMode(m,np){
   mode=m; game.numPlayers=np; AudioSys.init(); AudioSys.startBgm(); AudioSys.se('button');
   startGame();
 }
-$('btnCpu2').onclick=()=>startMode('cpu2',2);
-$('btnCpu3').onclick=()=>startMode('cpu3',3);
-$('btnLocal2').onclick=()=>startMode('local2',2);
-$('btnLocal3').onclick=()=>startMode('local3',3);
-$('btnOnline').onclick=()=>{ AudioSys.se('button'); openOnline(); };
-$('btnRules').onclick=()=>{ AudioSys.se('button'); $('rulesPanel').classList.remove('hidden'); };
-$('btnRulesClose').onclick=()=>{ AudioSys.se('button'); $('rulesPanel').classList.add('hidden'); };
+fastTap($('btnCpu2'),()=>startMode('cpu2',2));
+fastTap($('btnCpu3'),()=>startMode('cpu3',3));
+fastTap($('btnLocal2'),()=>startMode('local2',2));
+fastTap($('btnLocal3'),()=>startMode('local3',3));
+fastTap($('btnOnline'),()=>{ AudioSys.se('button'); openOnline(); });
+fastTap($('btnRules'),()=>{ AudioSys.se('button'); $('rulesPanel').classList.remove('hidden'); });
+fastTap($('btnRulesClose'),()=>{ AudioSys.se('button'); $('rulesPanel').classList.add('hidden'); });
 $('inviteCopy').onclick=async()=>{
   try{ await navigator.clipboard.writeText('QAKRNR'); toast('招待コード QAKRNR をコピーしたよ'); }
   catch(e){ toast('招待コードは QAKRNR'); }
