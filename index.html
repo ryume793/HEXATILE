@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>HEXATILE ― ヘキサタイル</title>
+<title>GALAXERTILE ― ヘキサタイル</title>
 <meta name="description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤。役はその場で加点、チェインロープの長さだけ最後に数える対戦ゲーム">
 <meta name="theme-color" content="#04040c">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta property="og:title" content="HEXATILE ― ヘキサタイル">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=16">
+<link rel="apple-touch-icon" href="icon-180.png?v=16">
+<meta property="og:title" content="GALAXERTILE ― ヘキサタイル">
 <meta property="og:description" content="青・赤・黄、三つの光のダイアで模様を作る星屑の盤">
-<meta property="og:image" content="https://ryume793.github.io/HEXATILE/icon-512.png">
+<meta property="og:image" content="https://ryume793.github.io/HEXATILE/icon-512.png?v=16">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GALAXERTILE">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -23,10 +24,12 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#04040c;colo
 .screen{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;
  padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 14px)}
 .hidden{display:none!important}
-h1.title{margin:6vh 0 0;font-size:min(13vw,58px);letter-spacing:.14em;font-weight:800;text-align:center;
- background:linear-gradient(90deg,#6fc3ff,#ff7a6b 52%,#ffe066);-webkit-background-clip:text;background-clip:text;color:transparent;
- filter:drop-shadow(0 0 14px rgba(120,160,255,.45))}
-.subtitle{margin:6px 0 0;font-size:15px;letter-spacing:.35em;color:#cdd6ff;text-shadow:0 0 10px rgba(150,170,255,.8)}
+h1.title{margin:1.2vh 0 0;font-size:min(10.6vw,54px);letter-spacing:.07em;white-space:nowrap;font-weight:800;text-align:center;
+ color:#ffffff;text-shadow:0 0 18px rgba(170,200,255,.65),0 0 42px rgba(120,160,255,.35)}
+.emblem{display:block;width:min(47vw,196px);height:auto;margin-top:3.5vh;
+ filter:drop-shadow(0 0 22px rgba(120,160,255,.35))}
+.emblem.small{width:min(34vw,134px);margin-top:1.5vh}
+.subtitle{margin:6px 0 0;font-size:14.5px;letter-spacing:.20em;white-space:nowrap;color:#cdd6ff;text-shadow:0 0 10px rgba(150,170,255,.8)}
 .menu{margin-top:4.5vh;display:flex;flex-direction:column;gap:12px;width:min(88vw,340px)}
 .btn{appearance:none;border:1px solid rgba(170,190,255,.55);background:rgba(16,20,48,.72);color:#eef0ff;
  border-radius:16px;padding:15px 18px;font-size:18px;font-weight:700;letter-spacing:.08em;cursor:pointer;
@@ -108,7 +111,9 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 #rulesPanel .ptable{gap:5px;margin:8px 0}
 #rulesPanel .prow{padding:6px 12px;font-size:14.5px}
 @media (max-height:640px){
- h1.title{margin-top:1vh;font-size:min(11vw,42px)}
+ .emblem{width:min(30vw,118px);margin-top:1vh}
+ .emblem.small{width:min(24vw,92px)}
+ h1.title{margin-top:.6vh;font-size:min(10vw,42px)}
  .menu{margin-top:2vh;gap:8px}
  .btn{padding:11px 14px;font-size:16px}
  .footer{line-height:1.65}
@@ -122,6 +127,8 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
  #msg{font-size:14px}
 }
 @media (max-height:480px){
+ .emblem{width:78px;margin-top:0}
+ .emblem.small{width:64px}
  .scores{margin:2px 0 0}
  .scorechip{padding:3px 12px;font-size:14px}
  .scorechip .n{font-size:17px}
@@ -135,24 +142,33 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
  #countLabel{font-size:21px}
 }
 .version{position:fixed;right:68px;top:calc(env(safe-area-inset-top) + 6px);z-index:3;font-size:11px;color:#5f6ca3}
+@media (max-height:880px){
+ .emblem.small{width:min(29vw,116px);margin-top:1vh}
+ .menu{margin-top:2.5vh;gap:10px}
+}
+@media (prefers-reduced-motion:reduce){
+ #gate .tap{animation:none}
+}
 </style>
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.4</div>
+<div class="version">v1.6</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen">
-  <h1 class="title">HEXATILE</h1>
-  <div class="subtitle">三つの光、星屑の盤</div>
+  <canvas class="emblem" id="emblemGate" width="360" height="360" aria-hidden="true"></canvas>
+  <h1 class="title">GALAXERTILE</h1>
+  <div class="subtitle">ヘキサタイル ― 三つの光、星屑の盤</div>
   <div class="tap">タップしてはじめる</div>
   <div class="footer"><span id="gateCount"></span></div>
 </div>
 
 <!-- メニュー -->
 <div id="menu" class="screen hidden">
-  <h1 class="title">HEXATILE</h1>
-  <div class="subtitle">三つの光、星屑の盤</div>
+  <canvas class="emblem small" id="emblemMenu" width="360" height="360" aria-hidden="true"></canvas>
+  <h1 class="title">GALAXERTILE</h1>
+  <div class="subtitle">ヘキサタイル ― 三つの光、星屑の盤</div>
   <div class="menu">
     <div class="label">CPU のつよさ</div>
     <div class="seg" id="cpuLevel">
@@ -166,7 +182,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <button class="btn small" id="btnRules">あそびかた</button>
   </div>
   <div class="footer">
-    <span id="menuCount">👥 遊んだ人数 —</span>　・　<a href="mailto:november11@muse.ai?subject=HEXATILE">✉️ お問い合わせ</a><br>
+    <span id="menuCount">👥 遊んだ人数 —</span>　・　<a href="mailto:november11@muse.ai?subject=GALAXERTILE">✉️ お問い合わせ</a><br>
     made with <a href="https://muse.ai" target="_blank" rel="noopener">Muse</a>
     招待コード <b>QAKRNR</b><button class="copybtn" id="inviteCopy">コピー</button><br>招待は48時間以内に登録してね<br>
     © ryuichi umeda　<button class="copybtn" id="btnSoundMenu">🔊 音</button>
@@ -748,7 +764,11 @@ document.addEventListener('visibilitychange',()=>{
 function updateSoundBtn(){ $('btnSound').textContent=AudioSys.on?'🔊':'🔇'; const b=$('btnSoundMenu'); if(b)b.textContent=(AudioSys.on?'🔊':'🔇')+' 音'; }
 function toggleSound(){
   AudioSys.on=!AudioSys.on; store.set('hexatile-sound',AudioSys.on?'on':'off');
-  updateSoundBtn(); if(AudioSys.on){ AudioSys.init(); AudioSys.startBgm(); AudioSys.se('button'); }
+  updateSoundBtn();
+  if(AudioSys.on){ AudioSys.init();
+    /* 結果画面・入口ではBGMを再開しない（ゲーム終了で音楽は止める） */
+    if(game.phase!=='result'&&$('gate').classList.contains('hidden')) AudioSys.startBgm();
+    AudioSys.se('button'); }
 }
 $('btnSound').onclick=toggleSound;
 $('btnSoundMenu').onclick=toggleSound;
@@ -764,6 +784,15 @@ function drawStars(){
   const g=starCtx.createRadialGradient(w/2,h*0.42,40,w/2,h*0.42,Math.max(w,h)*0.75);
   g.addColorStop(0,'#0d1233'); g.addColorStop(0.55,'#060818'); g.addColorStop(1,'#02020a');
   starCtx.fillStyle=g; starCtx.fillRect(0,0,w,h);
+  /* 星雲: 盤の半透明塗りをなくしたので、空きマスからもこの宇宙が透けて見える */
+  [[0.20,0.16,0.55,'70,110,240',0.17],[0.85,0.30,0.48,'170,70,140',0.11],
+   [0.62,0.88,0.60,'50,130,220',0.13],[0.38,0.55,0.42,'110,80,220',0.10]].forEach(([fx,fy,fr,rgb,a])=>{
+    const ng=starCtx.createRadialGradient(w*fx,h*fy,0,w*fx,h*fy,Math.max(w,h)*fr);
+    ng.addColorStop(0,'rgba('+rgb+','+a+')');
+    ng.addColorStop(0.55,'rgba('+rgb+','+(a*0.42)+')');
+    ng.addColorStop(1,'rgba('+rgb+',0)');
+    starCtx.fillStyle=ng; starCtx.fillRect(0,0,w,h);
+  });
   if(!stars.length) for(let i=0;i<190;i++) stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.5+0.3,a:Math.random()*0.75+0.2,hue:[210,0,50][i%3]});
   stars.forEach(s=>{
     starCtx.beginPath(); starCtx.arc(s.x*w,s.y*h,s.r,0,7);
@@ -780,7 +809,7 @@ let mode='cpu2';           /* cpu2 cpu3 local2 local3 online */
 let cpuLevel=1;
 const game={
   moves:[], numPlayers:2, phase:'idle', /* idle playing counting result */
-  ghostCell:null, ghostRot:0, tileType:0, ghostType:0, pendingIntent:false, lastMoveAt:0, animMove:-1,
+  ghostCell:null, ghostRot:0, tileType:0, ghostType:0, pendingIntent:false, lastMoveAt:0, animMove:-1, birth:null,
   liveScores:[0,0,0], levels:{}, burst:null, eventQueue:[], eventUntil:0,
   count:{seq:[],idx:0,started:0,scores:[0,0,0],active:null,ropeT:0,added:0},
   names:['青','赤','黄']
@@ -794,7 +823,7 @@ function resizeBoard(){
   boardCv.width=size*dpr; boardCv.height=size*dpr;
   boardCv.style.width=size+'px'; boardCv.style.height=size+'px';
   bctx.setTransform(dpr,0,0,dpr,0,0);
-  boardScale=size/8.6; boardCx=size/2; boardCy=size/2;
+  boardScale=size/8.72; boardCx=size/2; boardCy=size/2; /* 盤の上下端（4.33単位）がcanvasで切れない余白 */
   drawBoard();
 }
 const BX=x=>boardCx+x*boardScale, BY=y=>boardCy+y*boardScale;
@@ -815,11 +844,13 @@ function diaPath(ctx,d,scale){
   });
   ctx.closePath();
 }
-/* 銀河駒（提案E→F→G, 2026-12-28 梅田さん採用）
-   配置時: 各色オーバーレイなし。星粒の渦巻き＋核＋ひし形の細い線。
-   役に参加するとレベルアップ（核・星粒・軌道リング）。成立の瞬間は
-   優しく瞬く光（drawGentleBurst）。スプライトは色3×セクター6×Lv3×粒3種。 */
-const GALAXY_SPRITES={};
+/* 銀河駒 Q案（2026-12-28 梅田さん「Qで進めて」）
+   Nベース（ガス＋星粒、3周渦巻き、中はガス状色、外ほど薄く、ひし形内完結）
+   ＋縁フェード中: ひし形4辺すべて縁に近づくほどなめらかに透明（縁で完全透明）、
+   細いひし形ラインだけ残す。盤の半透明塗りはなく、後ろの宇宙が透ける。
+   スプライトは事前描画: 正準銀河（色3×Lv3×粒3種）をセクター方向に回し、
+   距離ベースの縁フェードマスク（色3×セクター6×Lv3×粒3種でキャッシュ）。 */
+const GALAXY_SPRITES={}, GAL_CANON={}, GAL_MASKS={};
 function mulberry32(seed){
   let a=seed>>>0;
   return function(){
@@ -830,6 +861,7 @@ function mulberry32(seed){
   };
 }
 function rgba(c,a){ return 'rgba('+c[0]+','+c[1]+','+c[2]+','+Math.max(0,Math.min(1,a))+')'; }
+function mixc(a,b,t){ return [0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*t)); }
 function star4(ctx,x,y,r,c,a){
   ctx.save(); ctx.lineCap='round';
   ctx.strokeStyle=rgba(c,a); ctx.lineWidth=1.6/42;
@@ -841,144 +873,334 @@ function star4(ctx,x,y,r,c,a){
   ctx.fillStyle=rgba([255,255,255],a); ctx.fill();
   ctx.restore();
 }
-/* スプライト座標: 1単位=盤の1（boardScale px）。中心(0,0)、半径GAL_R単位の正方形 */
-const GAL_R=1.05, GAL_PX=168;
+/* Q案パラメータ（make_galaxy_edge_fade.py の Q と同じ） */
+const GAL_Q={flat:0.54,twist:6*Math.PI,exp:0.88,width:0.080,knots:48,rp:1.55,gas:1.05,reach:0.86,fade:0.22};
+const GAL_COLORS=[
+  {neb:[70,140,255],star:[120,180,255],core:[255,250,235],knot:[150,200,255],line:[140,190,255]},
+  {neb:[255,90,80],star:[255,150,130],core:[255,246,225],knot:[255,150,140],line:[255,150,140]},
+  {neb:[255,190,60],star:[255,205,95],core:[255,252,235],knot:[255,215,110],line:[255,215,120]}
+];
+/* スプライト座標: 1単位=盤の1（boardScale px）。中心=ダイア中心、半径GAL_R単位の正方形 */
+const GAL_R=1.02, GAL_PX=192;
+const GAL_RG=0.485*Math.sqrt(3)*1.04*GAL_Q.reach; /* 銀河半径（単位）≒0.752。鋭角まで約87% */
+function galRR(t){ return 0.03+0.97*Math.pow(t,GAL_Q.rp); }
+function galAngle(arm,t){ return arm*Math.PI+GAL_Q.twist*Math.pow(t,GAL_Q.exp); }
+/* 正準銀河（長い対角線が横向き）。粒の配置はレベルで変えず、明るさだけ上げる */
+function galaxyCanon(color,level,variant){
+  const key=color+'-'+level+'-'+variant;
+  if(GAL_CANON[key]) return GAL_CANON[key];
+  const c=GAL_COLORS[color], p=GAL_Q;
+  const cv=document.createElement('canvas'); cv.width=cv.height=GAL_PX;
+  const ctx=cv.getContext('2d');
+  const U=GAL_PX/(2*GAL_R), cx=GAL_PX/2, cy=GAL_PX/2, R=GAL_RG*U;
+  const boost=[0,1,1.16,1.36][level];
+  const rng=mulberry32(91000+variant*104729+color*7919);
+  const gauss=()=>{ let u=0; while(!u) u=rng();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng()); };
+  const pt=(r,th,jit)=>[cx+r*Math.cos(th)*R+gauss()*(jit||0),
+                        cy+r*Math.sin(th)*R*p.flat+gauss()*(jit||0)*0.7];
+  /* ガス: 腕に沿った淡い星雲＋中心のガス状の色（外ほど薄く） */
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<150*p.gas;i++){
+    const arm=i%2, t=Math.pow(rng(),0.85);
+    const [x,y]=pt(galRR(t),galAngle(arm,t)+gauss()*0.13,R*0.025);
+    const rad=R*(0.16-0.09*t)*(0.6+rng()*0.9);
+    const a=0.085*p.gas*Math.pow(1-t,1.2)*boost;
+    if(a<0.004) continue;
+    const g=ctx.createRadialGradient(x,y,0,x,y,rad);
+    g.addColorStop(0,rgba(c.neb,a)); g.addColorStop(1,rgba(c.neb,0));
+    ctx.save(); ctx.translate(x,y); ctx.scale(1,p.flat*1.7); ctx.translate(-x,-y);
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill(); ctx.restore();
+  }
+  [[0.95,0.045],[0.75,0.075],[0.55,0.11],[0.38,0.155],[0.24,0.21],[0.13,0.26]].forEach(([fr,a])=>{
+    const rad=R*fr;
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
+    g.addColorStop(0,rgba(mixc(c.neb,c.core,0.55),a*p.gas*boost));
+    g.addColorStop(1,rgba(mixc(c.neb,c.core,0.55),0));
+    ctx.save(); ctx.translate(cx,cy); ctx.scale(1,Math.max(p.flat,0.36)); ctx.translate(-cx,-cy);
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill(); ctx.restore();
+  });
+  ctx.restore();
+  const grain=(x,y,r,col,a)=>{
+    if(a<=0.004||r<=0) return;
+    ctx.beginPath(); ctx.arc(x,y,r,0,7);
+    ctx.fillStyle=rgba(col,Math.min(1,a)); ctx.fill();
+  };
+  /* 腕の背骨: 3周して鋭角へ繋がる細い星粒の流れ */
+  for(let arm=0;arm<2;arm++) for(let i=0;i<650;i++){
+    const t=i/649;
+    const [x,y]=pt(galRR(t),galAngle(arm,t),R*0.006*(0.4+t));
+    grain(x,y,(1.1-0.5*t)*0.62,mixc(c.star,[255,255,255],0.18),
+      0.30*Math.pow(1-t,1.2)*boost);
+  }
+  /* 星粒 */
+  for(let i=0;i<3400;i++){
+    const arm=Math.floor(rng()*2), t=Math.pow(rng(),0.70);
+    const spread=p.width*(0.55+1.25*t);
+    const [x,y]=pt(galRR(t),galAngle(arm,t)+gauss()*spread*0.55,R*0.010);
+    if(x<0||x>=GAL_PX||y<0||y>=GAL_PX) continue;
+    const fade=Math.pow(1-t,1.1), bright=Math.pow(rng(),2.0);
+    const a=(0.16+0.84*bright*(0.35+0.65*fade))*boost;
+    grain(x,y,(0.45+1.35*bright)*0.62,mixc(c.star,[255,255,255],bright*0.28),a);
+  }
+  /* 淡い野の星粒 */
+  for(let i=0;i<320;i++){
+    const t=Math.pow(rng(),0.6);
+    const [x,y]=pt(0.06+0.94*t,rng()*2*Math.PI);
+    if(x<0||x>=GAL_PX||y<0||y>=GAL_PX) continue;
+    grain(x,y,0.3+rng()*0.45,c.star,0.24*(1-t)*rng()*boost);
+  }
+  /* 結び目（明るい星の集まり） */
+  for(let i=0;i<p.knots;i++){
+    const arm=Math.floor(rng()*2), t=0.15+rng()*0.63;
+    const [x,y]=pt(galRR(t),galAngle(arm,t)+gauss()*0.06,R*0.008);
+    grain(x,y,(1.3+rng()*1.5)*0.68,mixc(c.knot,[255,255,255],0.30),0.95*(1-t)*boost);
+  }
+  /* 核 */
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  [[0.13,0.42],[0.07,0.72],[0.034,1]].forEach(([fr,a])=>{
+    const rad=R*fr*(1+0.16*(level-1));
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
+    g.addColorStop(0,rgba(c.core,Math.min(1,a*boost))); g.addColorStop(1,rgba(c.core,0));
+    ctx.save(); ctx.translate(cx,cy); ctx.scale(1,0.52); ctx.translate(-cx,-cy);
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill(); ctx.restore();
+  });
+  ctx.restore();
+  grain(cx,cy,1.5,[255,255,255],1);
+  /* 役レベルアップ: 軌道リング（ひし形の中に収め、縁フェードにもかかる） */
+  if(level>=2){
+    for(let i=0;i<level-1;i++){
+      const rw=(0.40+i*0.075)*U, rh=(0.135+i*0.035)*U;
+      ctx.beginPath(); ctx.ellipse(cx,cy,rw,rh,0,0,7);
+      ctx.strokeStyle=rgba(mixc(c.star,[255,255,255],0.35),0.55-i*0.16);
+      ctx.lineWidth=1.1; ctx.stroke();
+      const sa=0.7+i*2.4;
+      ctx.save(); ctx.translate(cx+rw*Math.cos(sa),cy+rh*Math.sin(sa)); ctx.scale(U,U);
+      star4(ctx,0,0,3.2/42,mixc(c.star,[255,255,255],0.4),0.9);
+      ctx.restore();
+    }
+  }
+  GAL_CANON[key]=cv;
+  return cv;
+}
+/* 縁フェードマスク: ひし形の縁からの距離で smoothstep（縁で0、band以上で1）。
+   中心相似の入れ子ひし形を積み重ねて距離フェードを正確に作る */
+function galaxyMask(sector){
+  if(GAL_MASKS[sector]) return GAL_MASKS[sector];
+  const sec=SECTORS[sector], vs=cellVerts({x:0,y:0});
+  const dcx=sec.off[0], dcy=sec.off[1];
+  const poly=[[0,0],vs[sec.verts[0]],vs[sec.verts[1]],vs[sec.verts[2]]]
+    .map(pt=>[pt[0]-dcx,pt[1]-dcy]);
+  const U=GAL_PX/(2*GAL_R), inr=Math.sqrt(3)/4; /* ひし形の内接円半径≒0.433 */
+  const cv=document.createElement('canvas'); cv.width=cv.height=GAL_PX;
+  const ctx=cv.getContext('2d');
+  ctx.translate(GAL_PX/2,GAL_PX/2); ctx.scale(U,U);
+  const steps=26; let prev=0;
+  for(let i=1;i<=steps;i++){
+    const t=i/steps, dist=GAL_Q.fade*t;
+    const f=1-dist/inr;
+    const target=t*t*(3-2*t);
+    const a=(target-prev)/Math.max(1e-6,1-prev); prev=target;
+    ctx.beginPath();
+    poly.forEach((pt,j)=>{ const x=pt[0]*f,y=pt[1]*f; j?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.closePath();
+    ctx.fillStyle='rgba(255,255,255,'+Math.max(0,Math.min(1,a))+')'; ctx.fill();
+  }
+  GAL_MASKS[sector]=cv;
+  return cv;
+}
 function galaxySprite(color,sector,level,variant){
   level=Math.max(1,Math.min(3,level||1));
   const key=color+'-'+sector+'-'+level+'-'+variant;
   if(GALAXY_SPRITES[key]) return GALAXY_SPRITES[key];
-  const col=COLORS[color];
+  const sec=SECTORS[sector], vs=cellVerts({x:0,y:0});
+  const a=vs[sec.verts[0]], b=vs[sec.verts[2]]; /* 鋭角同士＝長い対角線 */
+  const longAng=Math.atan2(b[1]-a[1],b[0]-a[0]);
   const cv=document.createElement('canvas'); cv.width=cv.height=GAL_PX;
   const ctx=cv.getContext('2d');
-  const U=GAL_PX/(2*GAL_R); /* px per unit */
-  ctx.translate(GAL_PX/2,GAL_PX/2); ctx.scale(U,U);
-  /* ダイア形状（セクターから復元: 中心セル原点、ダイア中心=セクターoff） */
-  const sec=SECTORS[sector], cell={x:0,y:0}, vs=cellVerts(cell);
-  const dcx=sec.off[0], dcy=sec.off[1];
-  const shrink=0.94;
-  const poly=[[0,0],vs[sec.verts[0]],vs[sec.verts[1]],vs[sec.verts[2]]]
-    .map(p=>[dcx+(p[0]-dcx)*shrink, dcy+(p[1]-dcy)*shrink]);
-  /* スプライト中心をダイア中心に合わせる */
-  ctx.translate(-dcx,-dcy);
-  const path=pts=>{ ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); };
-  const rng=mulberry32(7000+variant*104729+sector*31+color*7919);
-  const gauss=()=>{
-    let u=0; while(!u) u=rng();
-    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng());
-  };
-  const outward=Math.atan2(dcy,dcx);
-  const R=0.62, boost=[0,1.18,1.42,1.62][level];
-  if(level>=2){
-    /* レベルアップ後は控えめな光彩が常時残る（強すぎない優しい光） */
-    [[1.12,0.10,0.22],[1.04,0.16,0.12]].forEach(([grow,a,blur])=>{
-      const gp=poly.map(p=>[dcx+(p[0]-dcx)*grow, dcy+(p[1]-dcy)*grow]);
-      ctx.save();
-      ctx.shadowColor=rgba(col.rgb,0.8); ctx.shadowBlur=blur*U;
-      path(gp); ctx.fillStyle=rgba(col.rgb,a); ctx.fill();
-      ctx.restore();
-    });
-  }
-  ctx.save();
-  path(poly); ctx.clip();
-  if(level>=2){
-    /* 中心の淡いにじみ（面のオーバーレイにはしない） */
-    const g=ctx.createRadialGradient(dcx,dcy,0,dcx,dcy,0.83);
-    g.addColorStop(0,rgba(col.midRgb,level===3?0.24:0.17));
-    g.addColorStop(0.45,rgba(col.darkRgb,0.10));
-    g.addColorStop(1,rgba(col.deepRgb,0));
-    ctx.fillStyle=g; ctx.fillRect(dcx-1,dcy-1,2,2);
-  }
-  const grain=(x,y,r,c,a)=>{
-    if(a<=0.004||r<=0) return;
-    ctx.beginPath(); ctx.arc(x,y,r,0,7);
-    ctx.fillStyle=rgba(c,a); ctx.fill();
-  };
-  const grainsPerArm=[0,64,88,112][level];
-  for(let arm=0;arm<2;arm++){
-    for(let i=0;i<grainsPerArm;i++){
-      const t=Math.pow(rng(),0.72);
-      const spread=gauss()*(0.10+0.30*t);
-      const ang=outward+arm*Math.PI+t*2.55+spread;
-      const dist=(1.6+t*(42*R-0.6)+gauss()*(0.8+1.6*t))/42;
-      const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
-      const fade=Math.pow(1-t,1.7);
-      const a=Math.min(1,(14+241*fade)/255*boost);
-      const sr=(0.38+rng()*0.67)*(1.15-0.55*t)*(1.30+0.12*(level-1))*1.5/42;
-      const pick=rng();
-      const c=pick<0.18*fade?[255,255,255]
-        :pick<0.45?(rng()<0.5?col.lightRgb:col.armRgb):col.rgb;
-      grain(x,y,sr,c,a);
-    }
-    for(let i=0;i<10+6*(level-1);i++){
-      const t=Math.pow(rng(),0.9);
-      const ang=outward+arm*Math.PI+t*2.55+gauss()*0.05;
-      const dist=(1.8+t*(42*R-1.2))/42;
-      const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
-      const fade=Math.pow(1-t,1.1);
-      const sr=(0.55+rng()*0.4)*(1.1+0.25*(level-1))*1.5/42;
-      const c=rng()<0.55?[255,255,255]:col.lightRgb;
-      grain(x,y,sr,c,Math.min(1,(70+185*fade)/255*boost));
-    }
-  }
-  for(let i=0;i<16+10*(level-1);i++){
-    const ang=rng()*2*Math.PI;
-    const dist=Math.abs(gauss())*R*0.48;
-    const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
-    const t=Math.min(1,dist/R);
-    const sr=(0.32+rng()*0.38)*(1.0+0.2*(level-1))*1.5/42;
-    const c=rng()<0.6?col.armRgb:[255,255,255];
-    grain(x,y,sr,c,Math.min(1,(30+120*(1-t))/255*boost));
-  }
-  /* 光条: Lv1=1個 / Lv2=3個 / Lv3=5個 */
-  for(let i=0;i<[0,1,3,5][level];i++){
-    const t=0.12+rng()*0.5, arm=Math.floor(rng()*2);
-    const ang=outward+arm*Math.PI+t*2.55;
-    const dist=(1.8+t*(42*R-1.2))/42;
-    const x=dcx+Math.cos(ang)*dist, y=dcy+Math.sin(ang)*dist*0.92;
-    const r=(2.6+rng()*1.2+0.5*(level-1))/42;
-    star4(ctx,x,y,r,col.lightRgb,Math.min(1,230/255*boost));
-  }
-  /* 核: レベルで大きく明るく */
-  [[4.6,col.lightRgb,95],[2.3,[255,255,255],250]].forEach(([rr,c,a])=>{
-    const r=rr*(1.0+0.28*(level-1))/42;
-    ctx.beginPath(); ctx.ellipse(dcx,dcy,r,r*0.92,0,0,7);
-    ctx.fillStyle=rgba(c,Math.min(1,a/255*boost)); ctx.fill();
-  });
-  ctx.restore();
-  /* 軌道リング: Lv2=1本 / Lv3=2本（長い対角線方向） */
-  if(level>=2){
-    const p1=vs[sec.verts[0]], p3=vs[sec.verts[2]];
-    const ang=Math.atan2(p3[1]-p1[1],p3[0]-p1[0]);
-    for(let i=0;i<level-1;i++){
-      const rw=17.0/42+i*3.8/42, rh=5.8/42+i*1.6/42;
-      ctx.save();
-      ctx.translate(dcx,dcy); ctx.rotate(ang);
-      ctx.beginPath(); ctx.ellipse(0,0,rw,rh,0,0,7);
-      ctx.strokeStyle=rgba(col.lightRgb,0.72-i*0.22);
-      ctx.lineWidth=1.05/42; ctx.stroke();
-      const sa=0.7+i*2.4;
-      star4(ctx,rw*Math.cos(sa),rh*Math.sin(sa),3.2/42,col.lightRgb,0.92);
-      ctx.restore();
-    }
-  }
-  /* ひし形の細い線（配置時から入れる。面のオーバーレイはなし） */
-  path(poly);
-  ctx.strokeStyle=rgba(col.lightRgb,level>=2?0.75:0.55);
-  ctx.lineWidth=(level>=2?1.2:1.05)/42; ctx.lineJoin='round'; ctx.stroke();
+  ctx.translate(GAL_PX/2,GAL_PX/2); ctx.rotate(longAng);
+  ctx.drawImage(galaxyCanon(color,level,variant),-GAL_PX/2,-GAL_PX/2);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation='destination-in';
+  ctx.drawImage(galaxyMask(sector),0,0);
   GALAXY_SPRITES[key]=cv;
   return cv;
+}
+function diaLine(ctx,d,alpha,scale,level){
+  const c=GAL_COLORS[d.color];
+  ctx.save();
+  ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
+  diaPath(ctx,d,scale||1);
+  ctx.strokeStyle=rgba(c.line,level>=2?0.85:0.60);
+  ctx.lineWidth=1.1; ctx.lineJoin='round'; ctx.stroke();
+  ctx.restore();
 }
 function drawDia(ctx,d,alpha,scale,level){
   const cx=BX(d.cx), cy=BY(d.cy);
   const variant=((d.move||0)+(d.sector||0))%3;
   const spr=galaxySprite(d.color,d.sector,level||1,variant);
-  const size=2*GAL_R*boardScale*(scale||1)/0.94;
+  const size=2*GAL_R*boardScale*(scale||1);
   ctx.save();
   ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
   ctx.drawImage(spr,cx-size/2,cy-size/2,size,size);
   ctx.restore();
+  diaLine(ctx,d,alpha,scale,level);
+}
+/* ---- 誕生演出（約0.9秒）: 光の種→星粒が集まる→渦が巻く→銀河誕生 ---- */
+const BIRTH_MS=900;
+const BIRTH_PARTICLES={};
+function birthParticles(d){
+  const variant=((d.move||0)+(d.sector||0))%3;
+  const key=d.color+'-'+d.sector+'-'+variant+'-'+(d.move||0);
+  if(BIRTH_PARTICLES[key]) return BIRTH_PARTICLES[key];
+  const rng=mulberry32(33000+(d.move||0)*131+d.sector*17+d.color*7);
+  const gauss=()=>{ let u=0; while(!u) u=rng();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng()); };
+  const list=[];
+  for(let i=0;i<140;i++){
+    const arm=Math.floor(rng()*2), t=Math.pow(rng(),0.72);
+    list.push({arm,t,spread:gauss()*GAL_Q.width*(0.55+1.25*t)*0.7,
+      bright:Math.pow(rng(),1.6),size:0.5+rng()*1.1});
+  }
+  BIRTH_PARTICLES[key]=list;
+  return list;
+}
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth01=v=>{ v=clamp01(v); return v*v*(3-2*v); };
+function drawBirthDia(d,p,alphaMul,level){
+  const cx=BX(d.cx), cy=BY(d.cy);
+  const cellCx=BX(d.pts[0][0]), cellCy=BY(d.pts[0][1]);
+  const variant=((d.move||0)+(d.sector||0))%3;
+  const spr=galaxySprite(d.color,d.sector,level||1,variant);
+  const ease=1-Math.pow(1-clamp01((p-0.18)/0.82),3);
+  const size=2*GAL_R*boardScale*(0.42+0.58*ease);
+  bctx.save();
+  bctx.globalAlpha=alphaMul*smooth01((p-0.32)/0.68);
+  bctx.translate(cx,cy); bctx.rotate(-(1-ease)*0.85);
+  bctx.drawImage(spr,-size/2,-size/2,size,size);
+  bctx.restore();
+  /* 集まって渦を巻く星粒 */
+  const sec=SECTORS[d.sector], vs=cellVerts({x:0,y:0});
+  const va=vs[sec.verts[0]], vb=vs[sec.verts[2]];
+  const longAng=Math.atan2(vb[1]-va[1],vb[0]-va[0]);
+  const centerT=smooth01(p/0.38);
+  const ccx=cellCx+(cx-cellCx)*centerT, ccy=cellCy+(cy-cellCy)*centerT;
+  const c=GAL_COLORS[d.color];
+  bctx.save(); bctx.globalCompositeOperation='lighter';
+  birthParticles(d).forEach(pt=>{
+    const lp=clamp01((p-0.10-0.34*pt.t)/0.58);
+    if(lp<=0) return;
+    const e=1-Math.pow(1-lp,2.4);
+    const ang=galAngle(pt.arm,pt.t)+pt.spread-(1-e)*2.5;
+    const r=galRR(pt.t)*GAL_RG*e*boardScale;
+    const lx=Math.cos(ang)*r, ly=Math.sin(ang)*r*GAL_Q.flat;
+    const x=ccx+lx*Math.cos(longAng)-ly*Math.sin(longAng);
+    const y=ccy+lx*Math.sin(longAng)+ly*Math.cos(longAng);
+    const a=alphaMul*clamp01(lp*3)*clamp01((1-p)/0.22)*(0.30+0.70*pt.bright);
+    if(a<=0.01) return;
+    bctx.beginPath(); bctx.arc(x,y,pt.size*(0.7+0.6*pt.bright),0,7);
+    bctx.fillStyle=rgba(mixc(c.star,[255,255,255],pt.bright*0.45),a);
+    bctx.fill();
+  });
+  bctx.restore();
+  /* 細いラインは最後にそっと現れる */
+  diaLine(bctx,d,alphaMul*smooth01((p-0.68)/0.32),1,level);
+}
+function drawBirthSeed(dias,p){
+  if(p>0.45||!dias.length) return;
+  const cx=BX(dias[0].pts[0][0]), cy=BY(dias[0].pts[0][1]);
+  const a=1-p/0.45;
+  bctx.save(); bctx.globalCompositeOperation='lighter';
+  const rad=boardScale*(0.46+0.12*Math.sin(p*22));
+  const g=bctx.createRadialGradient(cx,cy,0,cx,cy,rad);
+  g.addColorStop(0,'rgba(255,252,240,'+(0.95*a)+')');
+  g.addColorStop(0.35,'rgba(255,240,200,'+(0.55*a)+')');
+  g.addColorStop(1,'rgba(255,240,200,0)');
+  bctx.fillStyle=g; bctx.beginPath(); bctx.arc(cx,cy,rad,0,7); bctx.fill();
+  /* 種が3つのダイア中心へ分かれていく */
+  const t=smooth01((p-0.08)/0.34);
+  dias.forEach(d=>{
+    const x=cx+(BX(d.cx)-cx)*t, y=cy+(BY(d.cy)-cy)*t;
+    const r2=boardScale*0.17;
+    const g2=bctx.createRadialGradient(x,y,0,x,y,r2);
+    g2.addColorStop(0,rgba(mixc(GAL_COLORS[d.color].core,[255,255,255],0.4),0.9*a));
+    g2.addColorStop(1,rgba(GAL_COLORS[d.color].neb,0));
+    bctx.fillStyle=g2; bctx.beginPath(); bctx.arc(x,y,r2,0,7); bctx.fill();
+  });
+  bctx.restore();
+}
+function startBirth(moveIdx){
+  if(REDUCED_MOTION){ game.birth=null; return; }
+  const now=performance.now();
+  game.birth={move:moveIdx,started:now,until:now+BIRTH_MS};
+  kickAnim();
+}
+function birthProgress(now){
+  if(!game.birth) return -1;
+  if(now>=game.birth.until){ game.birth=null; return -1; }
+  return clamp01((now-game.birth.started)/BIRTH_MS);
+}
+/* タイトル画面エンブレム: 終了画面の満盤（アイコンと統一）。
+   配置は梅田さん写真の満盤（最終9-9）。中心の空きマスに✦ */
+const EMBLEM_MOVES=[
+ ['-2,0',1,4],['-2,1',0,4],['-2,2',0,2],['-1,-1',1,1],['-1,0',1,0],['-1,1',0,0],
+ ['-1,2',0,3],['0,-2',0,4],['0,-1',0,0],['0,1',1,0],['0,2',1,4],['1,-2',1,2],
+ ['1,-1',1,3],['1,0',1,1],['1,1',0,5],['2,-2',1,5],['2,-1',0,3],['2,0',0,5]];
+function drawEmblem(cv){
+  if(!cv) return;
+  const ctx=cv.getContext('2d'), S=cv.width, U=S*0.96/(2*4.33); /* 盤の高さ8.66単位 */
+  ctx.clearRect(0,0,S,S);
+  const g=ctx.createRadialGradient(S/2,S/2,0,S/2,S/2,S*0.52);
+  g.addColorStop(0,'rgba(120,160,255,0.16)'); g.addColorStop(1,'rgba(120,160,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,S,S);
+  ctx.save(); ctx.translate(S/2,S/2);
+  CELLS.forEach(c=>{
+    ctx.beginPath();
+    cellVerts(c).forEach((pt,i)=>i?ctx.lineTo(pt[0]*U,pt[1]*U):ctx.moveTo(pt[0]*U,pt[1]*U));
+    ctx.closePath();
+    ctx.strokeStyle=c.id==='0,0'?'rgba(220,232,255,0.80)':'rgba(165,190,255,0.42)';
+    ctx.lineWidth=Math.max(1,S*0.0035); ctx.stroke();
+  });
+  EMBLEM_MOVES.forEach(([cell,type,rot])=>{
+    tileDias(CELL_BY_ID[cell],type,rot).forEach(d=>{
+      const spr=galaxySprite(d.color,d.sector,1,d.color);
+      const size=2*GAL_R*U;
+      ctx.drawImage(spr,d.cx*U-size/2,d.cy*U-size/2,size,size);
+      ctx.beginPath();
+      d.pts.forEach((pt,i)=>i?ctx.lineTo(pt[0]*U,pt[1]*U):ctx.moveTo(pt[0]*U,pt[1]*U));
+      ctx.closePath();
+      ctx.strokeStyle=rgba(GAL_COLORS[d.color].line,0.62);
+      ctx.lineWidth=Math.max(1,S*0.0032); ctx.lineJoin='round'; ctx.stroke();
+    });
+  });
+  ctx.fillStyle='rgba(255,255,255,0.94)';
+  ctx.shadowColor='rgba(200,220,255,0.95)'; ctx.shadowBlur=S*0.03;
+  ctx.font=(U*0.52)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('✦',0,1); ctx.shadowBlur=0;
+  ctx.restore();
 }
 const REDUCED_MOTION=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+drawEmblem($('emblemGate')); drawEmblem($('emblemMenu'));
+/* 銀河スプライトをアイドル時に先行生成し、配置・役成立の瞬間の引っかかりを防ぐ */
+(function prewarmGalaxy(){
+  const queue=[];
+  [1,2,3].forEach(lv=>{ for(let c=0;c<3;c++) for(let v=0;v<3;v++) queue.push([c,lv,v]); });
+  const step=deadline=>{
+    /* idle期限の範囲で複数枚作り、急いで始めても配置時の引っかかりを減らす */
+    const t0=performance.now();
+    while(queue.length){
+      const item=queue.shift();
+      galaxyCanon(item[0],item[1],item[2]);
+      const left=deadline&&deadline.timeRemaining?deadline.timeRemaining():12-(performance.now()-t0);
+      if(left<4) break;
+    }
+    if(!queue.length) return;
+    if(window.requestIdleCallback) requestIdleCallback(step,{timeout:1200});
+    else setTimeout(step,60);
+  };
+  if(window.requestIdleCallback) requestIdleCallback(step,{timeout:1200});
+  else setTimeout(step,400);
+})();
 /* 役成立時の優しい瞬き: 細く薄い色の光だけ、白芯なし。約1.6秒周期 */
 function drawGentleBurst(d,now,envelope){
   const col=COLORS[d.color], cx=BX(d.cx), cy=BY(d.cy);
@@ -990,7 +1212,7 @@ function drawGentleBurst(d,now,envelope){
   const grow=1.10+0.08*phase;
   bctx.beginPath();
   d.pts.forEach((p,i)=>{
-    const x=cx+(BX(p[0])-cx)*grow/0.94, y=cy+(BY(p[1])-cy)*grow/0.94;
+    const x=cx+(BX(p[0])-cx)*grow, y=cy+(BY(p[1])-cy)*grow;
     i?bctx.lineTo(x,y):bctx.moveTo(x,y);
   });
   bctx.closePath();
@@ -1030,23 +1252,19 @@ function drawBoard(now){
   now=now||performance.now();
   const size=boardCv.clientWidth||300;
   bctx.clearRect(0,0,size,size);
-  /* 薄い光の盤 */
+  /* 盤は半透明塗りなし。後ろの宇宙（星雲＋星）が透け、細く光る線だけ残す */
   CELLS.forEach(c=>{
-    hexPath(bctx,BX(c.x),BY(c.y),boardScale*0.985);
+    hexPath(bctx,BX(c.x),BY(c.y),boardScale*0.995);
     if(c.id==='0,0'){
-      const g=bctx.createRadialGradient(BX(0),BY(0),2,BX(0),BY(0),boardScale);
-      g.addColorStop(0,'rgba(230,238,255,0.85)'); g.addColorStop(0.5,'rgba(140,160,220,0.28)');
-      g.addColorStop(1,'rgba(80,100,180,0.10)');
-      bctx.fillStyle=g; bctx.fill();
-      bctx.strokeStyle='rgba(220,232,255,0.9)'; bctx.lineWidth=1.6;
-      bctx.shadowColor='rgba(190,210,255,0.95)'; bctx.shadowBlur=16; bctx.stroke(); bctx.shadowBlur=0;
-      bctx.fillStyle='rgba(255,255,255,0.95)';
-      bctx.font=(boardScale*0.42)+'px sans-serif'; bctx.textAlign='center'; bctx.textBaseline='middle';
-      bctx.fillText('✦',BX(0),BY(0)+1);
+      bctx.strokeStyle='rgba(220,232,255,0.80)'; bctx.lineWidth=1.3;
+      bctx.shadowColor='rgba(190,210,255,0.95)'; bctx.shadowBlur=12; bctx.stroke(); bctx.shadowBlur=0;
+      bctx.fillStyle='rgba(255,255,255,0.92)';
+      bctx.shadowColor='rgba(200,220,255,0.95)'; bctx.shadowBlur=14;
+      bctx.font=(boardScale*0.40)+'px sans-serif'; bctx.textAlign='center'; bctx.textBaseline='middle';
+      bctx.fillText('✦',BX(0),BY(0)+1); bctx.shadowBlur=0;
     }else{
-      bctx.fillStyle='rgba(120,150,255,0.045)'; bctx.fill();
-      bctx.strokeStyle='rgba(165,190,255,0.42)'; bctx.lineWidth=1.1;
-      bctx.shadowColor='rgba(130,165,255,0.65)'; bctx.shadowBlur=7; bctx.stroke(); bctx.shadowBlur=0;
+      bctx.strokeStyle='rgba(165,190,255,0.46)'; bctx.lineWidth=1.1;
+      bctx.shadowColor='rgba(130,165,255,0.65)'; bctx.shadowBlur=6; bctx.stroke(); bctx.shadowBlur=0;
     }
   });
   const dias=allDias(game.moves);
@@ -1054,22 +1272,24 @@ function drawBoard(now){
   const routeSet=active?new Set(active.ropeDias):null;
   const burst=game.burst&&now<game.burst.until?game.burst:null;
   const burstSet=burst?burst.ids:null;
+  const bp=birthProgress(now);
   dias.forEach(d=>{
-    let alpha=1, scale=0.94;
-    if(d.move===game.animMove){
-      const t=Math.min(1,(now-game.lastMoveAt)/280);
-      alpha=t; scale=0.94*(0.6+0.4*t);
-    }
+    let alpha=1;
     if(active&&!routeSet.has(d.id)) alpha*=0.42;
     else if(burstSet&&!burstSet.has(d.id)) alpha*=0.72;
-    drawDia(bctx,d,alpha,scale,game.levels[d.id]||1);
+    if(bp>=0&&game.birth&&d.move===game.birth.move)
+      drawBirthDia(d,bp,alpha,game.levels[d.id]||1);
+    else
+      drawDia(bctx,d,alpha,1,game.levels[d.id]||1);
   });
+  if(bp>=0&&game.birth)
+    drawBirthSeed(dias.filter(d=>d.move===game.birth.move),bp);
   /* ゴースト */
   if(game.phase==='playing'&&game.ghostCell&&(isHumanTurn()||mode.startsWith('cpu'))){
     const cell=CELL_BY_ID[game.ghostCell];
     const pulse=REDUCED_MOTION?0.82:0.72+0.2*Math.sin(now/240);
     tileDias(cell,game.ghostType,game.ghostRot)
-      .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,0.94,1); });
+      .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,1,1); });
     hexPath(bctx,BX(cell.x),BY(cell.y),boardScale*1.0);
     bctx.strokeStyle='rgba(255,255,255,0.9)'; bctx.lineWidth=2;
     bctx.shadowColor='#fff'; bctx.shadowBlur=12; bctx.stroke(); bctx.shadowBlur=0;
@@ -1125,7 +1345,7 @@ function kickAnim(){
     drawBoard(now);
     const need=game.phase==='counting'||game.ghostCell||
       (game.burst&&now<game.burst.until)||
-      (game.animMove>=0&&now-game.lastMoveAt<320);
+      (game.birth&&now<game.birth.until);
     rafId=need?requestAnimationFrame(loop):null;
     if(!need) drawBoard();
   };
@@ -1242,7 +1462,7 @@ function startGame(){
   clearEventFx(); clearCountTimers();
   game.moves=[]; game.phase='playing'; game.ghostCell=null; game.ghostRot=0;
   game.tileType=0; game.ghostType=0; game.pendingIntent=false;
-  game.animMove=-1; game.liveScores=[0,0,0]; game.levels={};
+  game.animMove=-1; game.birth=null; game.liveScores=[0,0,0]; game.levels={};
   game.count.scores=[0,0,0]; game.count.active=null; game.count.added=0;
   $('resultPanel').classList.add('hidden');
   $('resultBar').classList.add('hidden');
@@ -1300,17 +1520,27 @@ function drawPreview(){
   tileDias(cell,previewType,game.ghostRot).forEach(d=>{
     d.move=game.moves.length;
     const spr=galaxySprite(d.color,d.sector,1,(d.move+d.sector)%3);
-    const size=2*GAL_R*R*0.92/0.94;
+    const size=2*GAL_R*R*0.92;
     ctx.drawImage(spr,cx+d.cx*R*0.92-size/2,cy+d.cy*R*0.92-size/2,size,size);
+    ctx.beginPath();
+    d.pts.forEach((pt,i)=>{
+      const x=cx+pt[0]*R*0.92, y=cy+pt[1]*R*0.92;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    });
+    ctx.closePath();
+    ctx.strokeStyle=rgba(GAL_COLORS[d.color].line,0.60);
+    ctx.lineWidth=1.4; ctx.lineJoin='round'; ctx.stroke();
   });
-  ctx.fillStyle='rgba(220,230,255,0.85)';
+  ctx.fillStyle='rgba(255,255,255,0.92)';
+  ctx.shadowColor='rgba(160,190,255,0.9)'; ctx.shadowBlur=8;
   ctx.font='700 19px sans-serif'; ctx.textAlign='center';
-  ctx.fillText(previewType===0?'A':'B',cx,cy+7);
+  ctx.fillText(previewType===0?'A':'B',cx,cy+7); ctx.shadowBlur=0;
 }
 function placeMove(move){
   const before=game.moves.slice();
   game.moves.push(move);
   game.animMove=game.moves.length-1; game.lastMoveAt=performance.now();
+  startBirth(game.moves.length-1);
   game.ghostCell=null; ensureTileType();
   AudioSys.se('place');
   if(navigator.vibrate) try{navigator.vibrate(12);}catch(e){}
@@ -1322,7 +1552,7 @@ function placeMove(move){
     $('skipBtn').classList.remove('hidden');
     resizeBoard(); updateUI();
     const gen=gameGen;
-    const wait=Math.max(900,game.eventUntil-performance.now()+250);
+    const wait=Math.max(REDUCED_MOTION?500:BIRTH_MS+300,game.eventUntil-performance.now()+250);
     setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },wait);
   }else{
     updateUI(); maybeCpu();
@@ -1349,6 +1579,7 @@ function maybeCpu(){
 /* 入力 */
 boardCv.addEventListener('pointerdown',e=>{
   AudioSys.init();
+  if(game.birth){ game.birth=null; drawBoard(); } /* タップで誕生演出を飛ばす */
   if(!isHumanTurn()) return;
   const rect=boardCv.getBoundingClientRect();
   const x=(e.clientX-rect.left-boardCx)/boardScale, y=(e.clientY-rect.top-boardCy)/boardScale;
@@ -1383,6 +1614,7 @@ $('btnRotR').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')
 /* ================= 最後のカウント演出（ロープ長だけ） ================= */
 function startCounting(){
   if(game.phase!=='counting'||game.moves.length<18) return;
+  game.birth=null;
   clearEventFx();
   refreshBoardState();
   /* チェインロープは最後に必ず判定する（役・チェインがなくても各色を数える） */
@@ -1454,6 +1686,7 @@ function showCountLabel(text,color){
 }
 function hideCountLabel(){ $('countLabel').style.opacity=0; }
 $('skipBtn').onclick=()=>{
+  game.birth=null;
   clearCountTimers(); clearEventFx();
   game.count.scores=scoreColors(game.moves,game.numPlayers);
   game.count.active=null; hideCountLabel();
@@ -1528,7 +1761,7 @@ $('inviteCopy').onclick=async()=>{
 };
 function goHome(){
   gameGen++;
-  clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.ghostCell=null;
+  clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.ghostCell=null; game.birth=null;
   $('resultPanel').classList.add('hidden'); $('skipBtn').classList.add('hidden');
   $('resultBar').classList.add('hidden');
   $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
@@ -1717,7 +1950,7 @@ function onPeers(net){
         toast('相手が部屋を出ました');
         net.oppName=''; net.oppInstanceId=null; net.started=false; updateOnlineUI(); onPeers(net);
         if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
-          gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null;
+          gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.birth=null;
           hideCountLabel(); $('skipBtn').classList.add('hidden');
           $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
           show('onlineMenu');
@@ -1758,6 +1991,7 @@ function applyOnlineMoves(moves){
   game.moves=moves;
   if(moves.length>prev){
     game.animMove=moves.length-1; game.lastMoveAt=performance.now();
+    startBirth(moves.length-1);
     AudioSys.se('place');
     detectMoveEvents(before,game.moves);
     kickAnim();
@@ -1769,7 +2003,7 @@ function applyOnlineMoves(moves){
     $('skipBtn').classList.remove('hidden');
     resizeBoard(); updateUI();
     const gen=gameGen;
-    const wait=Math.max(900,game.eventUntil-performance.now()+250);
+    const wait=Math.max(REDUCED_MOTION?500:BIRTH_MS+300,game.eventUntil-performance.now()+250);
     setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },wait);
   }else updateUI();
 }
@@ -1813,7 +2047,7 @@ function onNetMessage(net,msg){
     net.oppName=''; net.oppInstanceId=null; net.started=false; net.rematch=[false,false];
     updateOnlineUI();
     if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
-      gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null;
+      gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.birth=null;
       hideCountLabel(); $('skipBtn').classList.add('hidden');
       $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
       show('onlineMenu');
@@ -1875,9 +2109,9 @@ function roomLink(){
 }
 $('btnShareRoom').onclick=async()=>{
   if(!NET) return;
-  const text='HEXATILEで対戦しよう！部屋コード '+NET.code;
+  const text='GALAXERTILEで対戦しよう！部屋コード '+NET.code;
   if(navigator.share){
-    try{ await navigator.share({title:'HEXATILE',text,url:roomLink()}); }catch(e){}
+    try{ await navigator.share({title:'GALAXERTILE',text,url:roomLink()}); }catch(e){}
   }else{
     try{ await navigator.clipboard.writeText(text+' '+roomLink()); toast('招待リンクをコピーしたよ'); }
     catch(e){ toast('部屋コードは '+NET.code); }
