@@ -151,7 +151,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v2.1</div>
+<div class="version">v2.2</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen" tabindex="0" role="button" aria-label="タップしてはじめる">
@@ -167,6 +167,10 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <div class="label">CPU のつよさ</div>
     <div class="seg" id="cpuLevel">
       <button data-lv="0">よわい</button><button data-lv="1" class="on">ふつう</button><button data-lv="2">つよい</button>
+    </div>
+    <div class="label">ブラックホール</div>
+    <div class="seg" id="blackHoleMode">
+      <button data-bh="center" class="on">真ん中</button><button data-bh="random">🎲 ランダム配置</button>
     </div>
     <button class="btn primary" id="btnCpu2">🤖 CPUと対戦（2人）</button>
     <button class="btn" id="btnCpu3">🤖 CPUと対戦（3人）</button>
@@ -248,7 +252,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 <div id="rulesPanel" class="panel hidden">
   <div class="card">
     <h2>あそびかた</h2>
-    <p>19マスの盤の真ん中は<b>島</b>。まわりの18マスにヘクサタイルを置いていきます。タイルはA・Bの2種類が共用で<b>それぞれ9枚</b>。自分の番に、使う種類をAかBか選べます。</p>
+    <p>19マスの盤のうち1マスは<b>ブラックホール</b>で、タイルは置けません。ふつうは真ん中、<b>ランダム配置モード</b>では毎局どこかのマスに現れます。残りの18マスにヘクサタイルを置いていきます。タイルはA・Bの2種類が共用で<b>それぞれ9枚</b>。自分の番に、使う種類をAかBか選べます。</p>
     <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると、その場で得点です。置いた銀河はまだ子供で小さく控えめ。役になると大きく育って光ります。役が崩れると点も静かに戻ります。</p>
     <div class="ptable">
       <div class="prow"><span>✦ <span class="yaku-name">Radiance</span><br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
@@ -568,8 +572,13 @@ function evaluate(moves, numPlayers){
 function tileCounts(moves){
   const n=[0,0]; moves.forEach(m=>{ if(m.type===0||m.type===1) n[m.type]++; }); return n;
 }
-function legalMoves(moves){
-  const used=new Set(moves.map(m=>m.cell)); used.add('0,0');
+const DEFAULT_BLACK_HOLE='0,0';
+function randomBlackHole(rng){
+  rng=rng||Math.random;
+  return CELLS[Math.min(CELLS.length-1,Math.floor(rng()*CELLS.length))].id;
+}
+function legalMoves(moves,blackHole){
+  const used=new Set(moves.map(m=>m.cell)); used.add(blackHole||DEFAULT_BLACK_HOLE);
   const counts=tileCounts(moves), out=[];
   CELLS.forEach(c=>{
     if(used.has(c.id)) return;
@@ -581,12 +590,12 @@ function legalMoves(moves){
   return out;
 }
 /* CPU: level 0 よわい / 1 ふつう / 2 つよい（2手読み） */
-function cpuChoose(moves, myColor, numPlayers, level, rng){
+function cpuChoose(moves, myColor, numPlayers, level, rng, blackHole){
   rng = rng||Math.random;
   const oppColors=[]; for(let c=0;c<numPlayers;c++) if(c!==myColor) oppColors.push(c);
   const value = ev => ev[myColor] - Math.max(...oppColors.map(c=>ev[c]))*0.92
                       - (numPlayers===2 ? ev[2]*0.12 : 0);
-  const cands = legalMoves(moves).map(m=>({m, v:value(evaluate(moves.concat([m]),numPlayers))+rng()*0.6}));
+  const cands = legalMoves(moves,blackHole).map(m=>({m, v:value(evaluate(moves.concat([m]),numPlayers))+rng()*0.6}));
   cands.sort((a,b)=>b.v-a.v);
   if (level===0){
     const pool=cands.slice(0,Math.max(4,Math.floor(cands.length*0.45)));
@@ -599,7 +608,7 @@ function cpuChoose(moves, myColor, numPlayers, level, rng){
     const next=moves.concat([m]);
     const oppColor=(moves.length+1)%numPlayers;
     let worst=Infinity;
-    legalMoves(next).forEach(om=>{
+    legalMoves(next,blackHole).forEach(om=>{
       const ev=evaluate(next.concat([om]),numPlayers);
       const v=ev[myColor]-ev[oppColor]*0.92-(numPlayers===2?ev[2]*0.12:0);
       if (v<worst) worst=v;
@@ -609,7 +618,7 @@ function cpuChoose(moves, myColor, numPlayers, level, rng){
   return best||cands[0].m;
 }
 if (typeof module!=='undefined' && module.exports)
-  module.exports={CELLS,CELL_BY_ID,tileDias,allDias,findPatterns,longestRopeRoute,ropeRoutes,tileCounts,liveScoreColors,scoreColors,evaluate,legalMoves,cpuChoose};
+  module.exports={CELLS,CELL_BY_ID,tileDias,allDias,findPatterns,longestRopeRoute,ropeRoutes,tileCounts,liveScoreColors,scoreColors,evaluate,legalMoves,cpuChoose,DEFAULT_BLACK_HOLE,randomBlackHole};
 </script>
 <script>
 'use strict';
@@ -834,11 +843,13 @@ drawStars();
 /* ================= ゲーム状態 ================= */
 let mode='cpu2';           /* cpu2 cpu3 local2 local3 online */
 let cpuLevel=1;
+let blackHoleMode=store.get('hexatile-black-hole-mode')==='random'?'random':'center';
 const game={
   moves:[], numPlayers:2, phase:'idle', /* idle playing counting result */
   ghostCell:null, ghostRot:0, tileType:0, ghostType:0, pendingIntent:false, lastMoveAt:0, animMove:-1, birth:null, grow:null,
   liveScores:[0,0,0], levels:{}, burst:null, eventQueue:[], eventUntil:0,
   count:{seq:[],idx:0,started:0,scores:[0,0,0],active:null,ropeT:0,added:0},
+  blackHole:'0,0', blackHoleMode:'center',
   names:['青','赤','黄']
 };
 const boardCv=$('board'), bctx=boardCv.getContext('2d');
@@ -1317,19 +1328,72 @@ function drawGentleBurst(d,now,envelope){
   }
   bctx.restore();
 }
+
+/* ブラックホール（島の置き換え、2026-12-28 梅田さん指示）:
+   真っ黒な核＋光子リング＋傾いた降着円盤。円盤の光の粒がゆっくり回り、
+   重力レンズの弧が上下にかかる。置けないマスであることが一目で分かるよう、
+   子供銀河より大きく、盤の線より明るく描く。マスの中（半径0.84以内）に収める。 */
+function drawBlackHole(ctx,cell,now){
+  const cx=BX(cell.x), cy=BY(cell.y), R=boardScale;
+  const phase=REDUCED_MOTION?0.7:(now||performance.now())/2600;
+  ctx.save();
+  /* 外側の淡い光 */
+  let g=ctx.createRadialGradient(cx,cy,R*0.18,cx,cy,R*0.86);
+  g.addColorStop(0,'rgba(255,190,110,0.20)');
+  g.addColorStop(0.45,'rgba(170,120,255,0.10)');
+  g.addColorStop(1,'rgba(120,90,255,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R*0.86,0,7); ctx.fill();
+  ctx.translate(cx,cy); ctx.rotate(-0.30);
+  /* 降着円盤: 楕円の弧を重ね、明るい粒が回る */
+  const diskCols=['255,226,170','255,178,102','255,140,84','205,150,255','150,190,255'];
+  for(let ring=0;ring<5;ring++){
+    const rx=R*(0.80-ring*0.085), ry=rx*0.335;
+    ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,0,7);
+    ctx.strokeStyle='rgba('+diskCols[ring]+','+(0.16+ring*0.05)+')';
+    ctx.lineWidth=R*(0.055-ring*0.006); ctx.stroke();
+    for(let k=0;k<3;k++){
+      const a0=phase*(1.15-ring*0.11)+k*2.1+ring*0.9;
+      ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,a0,a0+1.15-ring*0.1);
+      ctx.strokeStyle='rgba('+diskCols[ring]+','+(0.55+ring*0.07)+')';
+      ctx.lineWidth=R*(0.045-ring*0.004); ctx.lineCap='round'; ctx.stroke();
+    }
+  }
+  ctx.rotate(0.30);
+  /* 重力レンズの弧（核の上下に回り込む円盤の像） */
+  ctx.beginPath(); ctx.ellipse(0,-R*0.05,R*0.40,R*0.40,0,Math.PI*1.08,Math.PI*1.92);
+  ctx.strokeStyle='rgba(255,205,140,0.75)'; ctx.lineWidth=R*0.045; ctx.lineCap='round'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0,R*0.05,R*0.40,R*0.40,0,Math.PI*0.10,Math.PI*0.90);
+  ctx.strokeStyle='rgba(190,160,255,0.45)'; ctx.lineWidth=R*0.035; ctx.stroke();
+  /* 光子リング */
+  ctx.beginPath(); ctx.arc(0,0,R*0.305,0,7);
+  ctx.strokeStyle='rgba(255,240,205,0.95)'; ctx.lineWidth=R*0.035; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0,0,R*0.335,0,7);
+  ctx.strokeStyle='rgba(255,170,90,0.45)'; ctx.lineWidth=R*0.05; ctx.stroke();
+  /* 真っ黒な核 */
+  g=ctx.createRadialGradient(0,0,R*0.05,0,0,R*0.29);
+  g.addColorStop(0,'#000000'); g.addColorStop(0.82,'#000000');
+  g.addColorStop(1,'rgba(20,8,28,0.92)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,R*0.29,0,7); ctx.fill();
+  /* 吸い込まれる星粒 */
+  for(let k=0;k<7;k++){
+    const t=((phase*0.55+k/7)%1), a=phase*2.2+k*2.4-t*2.6, rr=R*(0.84-t*0.48);
+    const x=Math.cos(a)*rr, y=Math.sin(a)*rr*0.62;
+    ctx.beginPath(); ctx.arc(x,y,R*0.020*(1-t*0.5),0,7);
+    ctx.fillStyle='rgba(255,240,210,'+(0.75*(1-t))+')'; ctx.fill();
+  }
+  ctx.restore();
+}
 let diasCacheKey=null,diasCache=null;
 let staticBoardCv=null,staticBoardKey='';
 function renderBoardBase(ctx,dias){
   CELLS.forEach(c=>{
     hexPath(ctx,BX(c.x),BY(c.y),boardScale*0.995);
-    if(c.id==='0,0'){
-      ctx.strokeStyle='rgba(220,232,255,0.65)'; ctx.lineWidth=1.3; ctx.stroke();
-      ctx.fillStyle='rgba(255,255,255,0.92)';
-      ctx.font=(boardScale*0.40)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText('✦',BX(0),BY(0)+1);
+    if(c.id===game.blackHole){
+      ctx.strokeStyle='rgba(255,205,150,0.55)'; ctx.lineWidth=1.3;
     }else{
-      ctx.strokeStyle='rgba(95,120,175,0.38)'; ctx.lineWidth=1.1; ctx.stroke();
+      ctx.strokeStyle='rgba(95,120,175,0.38)'; ctx.lineWidth=1.1;
     }
+    ctx.stroke();
   });
   dias.forEach(d=>drawDia(ctx,d,1,1,game.levels[d.id]||1));
 }
@@ -1348,7 +1412,7 @@ function drawBoard(now){
   const staticOK=!game.birth&&!game.grow&&!game.burst&&game.phase!=='counting';
   if(staticOK){
     const dias0=cachedDias();
-    const key=diasCacheKey+'|'+JSON.stringify(game.levels)+'|'+boardCv.width;
+    const key=diasCacheKey+'|'+JSON.stringify(game.levels)+'|'+boardCv.width+'|'+game.blackHole;
     if(key!==staticBoardKey){
       staticBoardKey=key;
       if(!staticBoardCv) staticBoardCv=document.createElement('canvas');
@@ -1360,6 +1424,7 @@ function drawBoard(now){
       renderBoardBase(sctx,dias0);
     }
     bctx.drawImage(staticBoardCv,0,0,size,size);
+    drawBlackHole(bctx,CELL_BY_ID[game.blackHole],now);
     if(game.phase==='playing'&&game.ghostCell&&(isHumanTurn()||mode.startsWith('cpu'))){
       const cell=CELL_BY_ID[game.ghostCell];
       const pulse=REDUCED_MOTION?0.82:0.72+0.2*Math.sin(now/240);
@@ -1374,16 +1439,12 @@ function drawBoard(now){
   /* 盤は半透明塗りなし。後ろのクリアーな黒の宇宙が透け、細い線だけ残す */
   CELLS.forEach(c=>{
     hexPath(bctx,BX(c.x),BY(c.y),boardScale*0.995);
-    if(c.id==='0,0'){
-      bctx.strokeStyle='rgba(220,232,255,0.65)'; bctx.lineWidth=1.3;
-      bctx.stroke();
-      bctx.fillStyle='rgba(255,255,255,0.92)';
-      bctx.font=(boardScale*0.40)+'px sans-serif'; bctx.textAlign='center'; bctx.textBaseline='middle';
-      bctx.fillText('✦',BX(0),BY(0)+1);
+    if(c.id===game.blackHole){
+      bctx.strokeStyle='rgba(255,205,150,0.55)'; bctx.lineWidth=1.3;
     }else{
       bctx.strokeStyle='rgba(95,120,175,0.38)'; bctx.lineWidth=1.1;
-      bctx.stroke();
     }
+    bctx.stroke();
   });
   const dias=cachedDias();
   const active=game.phase==='counting'?game.count.active:null;
@@ -1405,6 +1466,7 @@ function drawBoard(now){
     else
       drawDia(bctx,d,alpha,1,game.levels[d.id]||1);
   });
+  drawBlackHole(bctx,CELL_BY_ID[game.blackHole],now);
   if(bp>=0&&game.birth)
     drawBirthSeed(dias.filter(d=>d.move===game.birth.move),bp);
   /* ゴースト */
@@ -1470,7 +1532,9 @@ function kickAnim(){
       (game.burst&&now<game.burst.until)||
       (game.birth&&now<game.birth.until)||
       (game.grow&&now<game.grow.until);
-    const need=animating||game.ghostCell;
+    const bhSpin=!REDUCED_MOTION&&
+      (game.phase==='playing'||game.phase==='counting'||game.phase==='result');
+    const need=animating||game.ghostCell||bhSpin;
     /* ゴーストの脈動だけの時は30fpsで十分。毎フレーム盤全体を描くと
        回転ボタンの反応まで重くなる（2026-12-28 反応改善） */
     if(animating||now-lastDrawAt>=33){ drawBoard(now); lastDrawAt=now; }
@@ -1608,9 +1672,14 @@ function playNextEvent(){
     else { game.eventUntil=0; hideCountLabel(); drawBoard(); }
   },dur);
 }
-function startGame(){
+function rollBlackHole(){
+  return blackHoleMode==='random'?randomBlackHole():DEFAULT_BLACK_HOLE;
+}
+function startGame(blackHole,bhMode){
   gameGen++;
   clearEventFx(); clearCountTimers();
+  game.blackHole=(blackHole&&CELL_BY_ID[blackHole])?blackHole:rollBlackHole();
+  game.blackHoleMode=(bhMode==='random'||bhMode==='center')?bhMode:blackHoleMode;
   game.moves=[]; game.phase='playing'; game.ghostCell=null; game.ghostRot=0;
   game.tileType=0; game.ghostType=0; game.pendingIntent=false;
   game.animMove=-1; game.birth=null; game.liveScores=[0,0,0]; game.levels={};
@@ -1721,10 +1790,11 @@ function placeMove(move){
    つよいでは400ms以上画面とタップが固まる（2026-12-28 反応改善）。
    評価の順序と乱数の使い方は cpuChoose と同じなので手の選び方は変わらない。 */
 function cpuChooseAsync(moves,myColor,numPlayers,level,isCancelled,cb){
+  const bh=game.blackHole;
   const oppColors=[]; for(let c=0;c<numPlayers;c++) if(c!==myColor) oppColors.push(c);
   const value=ev=>ev[myColor]-Math.max(...oppColors.map(c=>ev[c]))*0.92
                       -(numPlayers===2?ev[2]*0.12:0);
-  const legal=legalMoves(moves), cands=[];
+  const legal=legalMoves(moves,bh), cands=[];
   let i=0, phase=1, top=null, ti=0, oppLegal=null, oi=0, worst=Infinity, best=null, bestV=-Infinity;
   const oppColor=(moves.length+1)%numPlayers;
   const slice=()=>{
@@ -1745,7 +1815,7 @@ function cpuChooseAsync(moves,myColor,numPlayers,level,isCancelled,cb){
         cands.push({m,v:value(evaluate(moves.concat([m]),numPlayers))+Math.random()*0.6});
       }else{
         if(ti>=top.length){ cb(best||cands[0].m); return; }
-        if(!oppLegal){ oppLegal=legalMoves(moves.concat([top[ti].m])); oi=0; worst=Infinity; }
+        if(!oppLegal){ oppLegal=legalMoves(moves.concat([top[ti].m]),bh); oi=0; worst=Infinity; }
         if(oi>=oppLegal.length){
           if(worst>bestV){ bestV=worst; best=top[ti].m; }
           ti++; oppLegal=null; continue;
@@ -1796,7 +1866,7 @@ boardCv.addEventListener('pointerdown',e=>{
     if(d<bestD){ bestD=d; best=c; }
   });
   if(!best||bestD>1.05) return;
-  if(best.id==='0,0'){ toast('真ん中は島だよ'); AudioSys.se('deny'); return; }
+  if(best.id===game.blackHole){ toast('ブラックホールだよ'); AudioSys.se('deny'); return; }
   if(game.moves.some(m=>m.cell===best.id)){ toast('もう置いてあるよ'); AudioSys.se('deny'); return; }
   if(game.ghostCell===best.id){ confirmPlace(); return; }
   game.ghostCell=best.id; AudioSys.se('select');
@@ -1979,6 +2049,16 @@ fastTap($('cpuLevel'),e=>{
   [...$('cpuLevel').children].forEach(x=>x.classList.toggle('on',x===b));
   AudioSys.se('button');
 });
+function syncBlackHoleSeg(){
+  [...$('blackHoleMode').children].forEach(x=>x.classList.toggle('on',x.dataset.bh===blackHoleMode));
+}
+syncBlackHoleSeg();
+fastTap($('blackHoleMode'),e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  blackHoleMode=b.dataset.bh==='random'?'random':'center';
+  store.set('hexatile-black-hole-mode',blackHoleMode);
+  syncBlackHoleSeg(); AudioSys.se('button');
+});
 function startMode(m,np){
   mode=m; game.numPlayers=np; AudioSys.init(); AudioSys.startBgm(); AudioSys.se('button');
   startGame();
@@ -2036,7 +2116,7 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ================= オンライン（Supabase Realtime） ================= */
 const SB_URL='https://dyclzavipuynrpaqaxje.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5Y2x6YXZpcHV5bnJwYXFheGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk2NzIsImV4cCI6MjExMTk2NTY3Mn0.GwrsPCGrNlZVSmiT2WVqwu2qpRjnQ5J7ogKU0xf4stQ';
-const RULE_VERSION=5; /* A/Bタイル選択（各9枚）＋チェインロープは最後に必ず判定 */
+const RULE_VERSION=6; /* ブラックホール（真ん中／ランダム配置）をホストが決めて同期 */
 let NET=null, inviteParams=null;
 try{
   const q=new URLSearchParams(location.search);
@@ -2075,6 +2155,10 @@ function updateOnlineUI(){
     ?NET.oppName+'さんの更新待ち…\n版が違うと対戦できません'
     :NET.oppName+'さんが来ました！'+(NET.authority?'\n「はじめる」を押してね':'\nホストの開始を待っています…');
   else st.textContent=NET.oppName+'さんと対戦中';
+  if(!NET.started){
+    const bhMode=NET.authority?blackHoleMode:NET.peerBlackHoleMode;
+    if(bhMode) st.textContent+='\nブラックホール: '+(bhMode==='random'?'🎲 ランダム配置':'真ん中')+(NET.authority?'':'（ホスト設定）');
+  }
   $('btnStartOnline').classList.toggle('hidden',
     !(NET.authority&&NET.oppName&&NET.peerRuleVersion===RULE_VERSION&&!NET.started));
 }
@@ -2085,7 +2169,7 @@ function connectRoom(code,role){
     oppName:'',instanceId:'i'+Math.random().toString(36).slice(2,12),
     topic:'realtime:hexatile-room-'+code,ref:0,joinRef:null,joined:false,peers:{},
     oppInstanceId:null,peerRuleVersion:undefined,started:false,round:0,full:false,
-    rematch:[false,false],lastActivity:Date.now(),heartbeat:null,retrack:null,
+    rematch:[false,false],blackHole:null,peerBlackHoleMode:undefined,lastActivity:Date.now(),heartbeat:null,retrack:null,
     expiry:null,goneTimer:null,reconnects:0,intentional:false};
   const net=NET;
   net.expiry=setInterval(()=>{
@@ -2120,7 +2204,7 @@ function openSocket(net){
           try{ ws.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++net.ref)})); }catch(err){}
       },25000);
       net.retrack=setInterval(()=>{ if(alive()) trackPresence(net); },15000);
-      netSend({type:'hello',name:net.name,ruleVersion:RULE_VERSION});
+      netSend({type:'hello',name:net.name,ruleVersion:RULE_VERSION,blackHoleMode});
       if(net.authority&&net.started) broadcastState();
       updateOnlineUI();
     }else if(m.event==='presence_state'||m.event==='presence_diff'){
@@ -2155,7 +2239,7 @@ function trackPresence(net){
   net.ws.send(JSON.stringify({topic:net.topic,event:'presence',
     payload:{type:'presence',event:'track',
       payload:{instanceId:net.instanceId,name:net.name,
-        role:net.authority?'host':'guest',ruleVersion:RULE_VERSION}},
+        role:net.authority?'host':'guest',ruleVersion:RULE_VERSION,blackHoleMode}},
     ref:String(++net.ref),join_ref:net.joinRef}));
 }
 function onPeers(net){
@@ -2172,24 +2256,54 @@ function onPeers(net){
     net.oppName=cleanName(opp.name)||'相手';
     net.oppInstanceId=opp.instanceId;
     if(opp.ruleVersion!==undefined) net.peerRuleVersion=opp.ruleVersion;
+    if(opp.blackHoleMode==='random'||opp.blackHoleMode==='center') net.peerBlackHoleMode=opp.blackHoleMode;
     net.lastActivity=Date.now();
-    netSend({type:'hello',name:net.name,ruleVersion:RULE_VERSION});
+    netSend({type:'hello',name:net.name,ruleVersion:RULE_VERSION,blackHoleMode});
     if(net.authority&&net.started) broadcastState();
     updateOnlineUI();
     if(game.phase==='playing'||game.phase==='counting') updateUI();
   }else if(net.oppName&&!net.goneTimer){
     const goneId=net.oppInstanceId;
+    if(net.started) toast('相手の再接続を待っています…');
     net.goneTimer=setTimeout(()=>{
       net.goneTimer=null;
-      if(NET===net&&!(goneId&&net.peers[goneId])){
-        toast('相手が部屋を出ました');
-        net.oppName=''; net.oppInstanceId=null; net.started=false; updateOnlineUI(); onPeers(net);
-        if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
+      if(NET!==net||(goneId&&net.peers[goneId])) return;
+      /* ページ再読み込みで instanceId が変わった相手を採用する。
+         ホスト側は局面を持っているので対局を維持して state を送り直す。
+         ゲスト側でホストが替わった場合は局面がホスト側にないので待ち画面に戻す。 */
+      const others=Object.values(net.peers).filter(p=>p.instanceId!==goneId);
+      const repl=net.authority
+        ?(others.find(p=>p.role==='guest')||others[0])
+        :others.find(p=>p.role==='host');
+      if(repl&&net.started){
+        net.oppInstanceId=repl.instanceId;
+        net.oppName=cleanName(repl.name)||'相手';
+        if(repl.ruleVersion!==undefined) net.peerRuleVersion=repl.ruleVersion;
+        if(repl.blackHoleMode==='random'||repl.blackHoleMode==='center') net.peerBlackHoleMode=repl.blackHoleMode;
+        net.lastActivity=Date.now();
+        netSend({type:'hello',name:net.name,ruleVersion:RULE_VERSION,blackHoleMode});
+        if(net.authority){
+          toast('相手が戻ってきました');
+          broadcastState(); updateOnlineUI();
+          if(game.phase==='playing'||game.phase==='counting') updateUI();
+        }else{
+          net.started=false; net.round=0; net.rematch=[false,false];
           gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.birth=null;
           hideCountLabel(); $('skipBtn').classList.add('hidden');
           $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
-          show('onlineMenu');
+          toast('ホストが戻ってきました。開始を待ってね');
+          show('onlineMenu'); updateOnlineUI();
         }
+        return;
+      }
+      toast('相手が部屋を出ました');
+      net.oppName=''; net.oppInstanceId=null; net.started=false; net.round=0; net.rematch=[false,false];
+      updateOnlineUI(); onPeers(net);
+      if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
+        gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.birth=null;
+        hideCountLabel(); $('skipBtn').classList.add('hidden');
+        $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
+        show('onlineMenu');
       }
     },5000);
   }
@@ -2202,15 +2316,15 @@ function netSend(msg){
     payload:{type:'broadcast',event:'msg',payload:msg},
     ref:String(++NET.ref),join_ref:NET.joinRef}));
 }
-function broadcastState(){
+function broadcastState(extra){
   if(!NET||!NET.authority) return;
-  netSend({type:'state',round:NET.round,moves:game.moves,guest:NET.oppInstanceId,ruleVersion:RULE_VERSION});
+  netSend(Object.assign({type:'state',round:NET.round,moves:game.moves,guest:NET.oppInstanceId,ruleVersion:RULE_VERSION,blackHole:game.blackHole,blackHoleMode:game.blackHoleMode},extra||{}));
 }
-function validOnlineMoves(moves){
+function validOnlineMoves(moves,blackHole){
   if(!Array.isArray(moves)||moves.length>18) return false;
   const cells=new Set(), counts=[0,0];
   for(const m of moves){
-    if(!m||typeof m.cell!=='string'||!Object.prototype.hasOwnProperty.call(CELL_BY_ID,m.cell)||m.cell==='0,0') return false;
+    if(!m||typeof m.cell!=='string'||!Object.prototype.hasOwnProperty.call(CELL_BY_ID,m.cell)||m.cell===(blackHole||game.blackHole)) return false;
     if(cells.has(m.cell)) return false; cells.add(m.cell);
     if(!Number.isInteger(m.type)||m.type<0||m.type>1) return false;
     if(++counts[m.type]>9) return false;
@@ -2219,7 +2333,11 @@ function validOnlineMoves(moves){
   return true;
 }
 function applyOnlineMoves(moves){
-  if(!validOnlineMoves(moves)) return;
+  if(!validOnlineMoves(moves,game.blackHole)) return;
+  /* 同じ局面の定期stateで選択中のゴーストや送信中intentを消さない。
+     巻き戻し（古いstate）も受け付けない。intent却下は intentRejected で別に知らせる。 */
+  if(moves.length<game.moves.length) return;
+  if(JSON.stringify(moves)===JSON.stringify(game.moves)) return;
   game.pendingIntent=false;
   const before=game.moves.slice();
   const prev=before.length;
@@ -2251,35 +2369,65 @@ function onNetMessage(net,msg){
   }
   net.lastActivity=Date.now();
   if(msg.type==='hello'){
+    /* presence より先に hello が来ても相手を採用し、start の宛先を決める */
+    if(!net.oppInstanceId&&msg.from) net.oppInstanceId=msg.from;
     net.oppName=cleanName(msg.name)||net.oppName;
     if(msg.ruleVersion!==undefined) net.peerRuleVersion=msg.ruleVersion;
+    if(msg.blackHoleMode==='random'||msg.blackHoleMode==='center') net.peerBlackHoleMode=msg.blackHoleMode;
     updateOnlineUI();
+    /* ゲストの再接続: presence の差分を取りこぼしても局面を送り直す */
+    if(net.authority&&net.started) broadcastState();
   }else if(msg.type==='start'&&!net.authority){
     if(msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
-    net.started=true; net.round=msg.round||0; net.rematch=[false,false];
-    mode='online'; game.numPlayers=2; AudioSys.startBgm(); startGame();
+    /* BHが不正な start で自分の抽選に化けて食い違わないよう、受け付けない */
+    if(!Object.prototype.hasOwnProperty.call(CELL_BY_ID,msg.blackHole)) return;
+    if(Array.isArray(msg.moves)&&!validOnlineMoves(msg.moves,msg.blackHole)) return;
+    /* 重複・古いroundのstartで対局をリセットしない */
+    if(net.started&&(!Number.isInteger(msg.round)||msg.round<=net.round)) return;
+    net.started=true; net.round=Number.isInteger(msg.round)?msg.round:net.round; net.rematch=[false,false];
+    net.blackHole=msg.blackHole;
+    mode='online'; game.numPlayers=2; AudioSys.startBgm();
+    startGame(msg.blackHole,msg.blackHoleMode);
     if(Array.isArray(msg.moves)) applyOnlineMoves(msg.moves);
   }else if(msg.type==='state'&&!net.authority){
     if(msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
-    if(!net.started){ net.started=true; mode='online'; game.numPlayers=2; startGame(); }
+    if(!Object.prototype.hasOwnProperty.call(CELL_BY_ID,msg.blackHole)) return;
+    if(Array.isArray(msg.moves)&&!validOnlineMoves(msg.moves,msg.blackHole)) return;
+    const r=Number.isInteger(msg.round)?msg.round:null;
+    /* 真ん中モードはBHが毎局同じなので、古いroundはround番号で弾く */
+    if(r!==null&&net.started&&r<net.round) return;
+    if(msg.intentRejected) game.pendingIntent=false;
+    if(!net.started||(r!==null&&r>net.round)){
+      /* start を取りこぼしても、次のroundのstateで再抽選後のBHごと復帰する */
+      net.started=true; if(r!==null) net.round=r; net.rematch=[false,false]; net.blackHole=msg.blackHole;
+      mode='online'; game.numPlayers=2; AudioSys.startBgm();
+      startGame(msg.blackHole,msg.blackHoleMode);
+    }else if(msg.blackHole!==game.blackHole) return;
     if(Array.isArray(msg.moves)) applyOnlineMoves(msg.moves);
+    if(msg.intentRejected) updateUI();
   }else if(msg.type==='intent'&&net.authority&&msg.from===net.oppInstanceId){
     const mv=msg.move;
-    const ok=game.phase==='playing'&&game.moves.length%2===1&&mv&&
-      typeof mv.cell==='string'&&Object.prototype.hasOwnProperty.call(CELL_BY_ID,mv.cell)&&mv.cell!=='0,0'&&
+    const ok=net.started&&game.phase==='playing'&&game.moves.length%2===1&&mv&&
+      /* 前のround／前の手番の遅延intentを受け付けない（旧クライアントは項目なしで従来どおり） */
+      (msg.round===undefined||msg.round===net.round)&&
+      (msg.atMoves===undefined||msg.atMoves===game.moves.length)&&
+      typeof mv.cell==='string'&&Object.prototype.hasOwnProperty.call(CELL_BY_ID,mv.cell)&&mv.cell!==game.blackHole&&
       !game.moves.some(m=>m.cell===mv.cell)&&
       Number.isInteger(mv.type)&&mv.type>=0&&mv.type<=1&&tileCounts(game.moves)[mv.type]<9&&
       Number.isInteger(mv.rot)&&mv.rot>=0&&mv.rot<6;
-    if(!ok){ broadcastState(); return; }
+    if(!ok){ broadcastState({intentRejected:true}); return; }
     placeMove({cell:mv.cell,type:mv.type,rot:mv.rot});
     broadcastState();
   }else if(msg.type==='rematch'){
+    /* 対局中に届いた古いrematch希望を次の結果まで持ち越さない */
+    if(game.phase!=='result'&&game.phase!=='counting') return;
+    if(net.rematch[1-net.myIndex]) return;
     net.rematch[1-net.myIndex]=true;
     if(net.authority&&net.rematch[0]&&net.rematch[1]) startOnlineRound();
     else toast(net.oppName+'さんがもう一度を希望しています');
   }else if(msg.type==='leave'){
     toast('相手が部屋を出ました');
-    net.oppName=''; net.oppInstanceId=null; net.started=false; net.rematch=[false,false];
+    net.oppName=''; net.oppInstanceId=null; net.started=false; net.round=0; net.rematch=[false,false];
     updateOnlineUI();
     if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
       gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.birth=null;
@@ -2295,20 +2443,33 @@ function netSendIntent(move){
     placeMove(move); broadcastState();
   }else{
     game.pendingIntent=true;
-    netSend({type:'intent',move});
+    netSend({type:'intent',move,round:NET.round,atMoves:game.moves.length});
     game.ghostCell=null; updateUI();
     $('msg').textContent='置きました。相手の番です';
+    /* 応答が返らなくても固まらない。intentが届いていた場合は
+       再送が却下（intentRejected）か次のstateで解ける */
+    const gen=gameGen,rd=NET.round,at=game.moves.length;
+    setTimeout(()=>{
+      if(NET&&!NET.authority&&game.pendingIntent&&gen===gameGen&&
+         NET.round===rd&&game.moves.length===at&&game.phase==='playing'){
+        game.pendingIntent=false;
+        toast('応答がなかったので、もう一度置いてね');
+        updateUI();
+      }
+    },4000);
   }
 }
 function startOnlineRound(){
-  if(!NET||!NET.authority||NET.peerRuleVersion!==RULE_VERSION) return;
+  if(!NET||!NET.authority||!NET.oppInstanceId||NET.peerRuleVersion!==RULE_VERSION) return;
   NET.round++; NET.started=true; NET.rematch=[false,false];
+  NET.blackHole=rollBlackHole();
   mode='online'; game.numPlayers=2; AudioSys.startBgm();
-  netSend({type:'start',round:NET.round,moves:[],guest:NET.oppInstanceId,ruleVersion:RULE_VERSION});
-  startGame();
+  netSend({type:'start',round:NET.round,moves:[],guest:NET.oppInstanceId,ruleVersion:RULE_VERSION,
+    blackHole:NET.blackHole,blackHoleMode});
+  startGame(NET.blackHole,blackHoleMode);
 }
 function netRematch(){
-  if(!NET) return;
+  if(!NET||game.phase!=='result'||NET.rematch[NET.myIndex]) return;
   NET.rematch[NET.myIndex]=true;
   netSend({type:'rematch'});
   $('resultPanel').classList.add('hidden');
