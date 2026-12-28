@@ -62,6 +62,9 @@ h1.title{margin:6vh 0 0;font-size:min(13vw,58px);letter-spacing:.14em;font-weigh
 #preview{width:86px;height:78px;flex:0 0 auto}
 .rotbtn{width:56px;height:56px;border-radius:50%;font-size:26px}
 #placeBtn{min-width:118px}
+#tileSeg{margin:2px 0 4px}
+#tileSeg button{min-width:104px;padding:9px 18px;font-size:16px}
+#tileSeg button:disabled{opacity:.35;cursor:default}
 .scores{display:flex;gap:10px;justify-content:center;margin:4px 0 2px;flex-wrap:wrap}
 .scorechip{border:1px solid rgba(170,190,255,.45);background:rgba(10,13,36,.78);border-radius:999px;
  padding:6px 16px;font-size:16px;font-weight:800;min-width:96px;text-align:center}
@@ -127,6 +130,8 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
  .rotbtn{width:44px;height:44px;font-size:20px}
  .iconbtn{width:38px;height:38px}
  #placeBtn{padding:10px 14px}
+ #tileSeg{margin:0}
+ #tileSeg button{min-width:88px;padding:7px 12px;font-size:13px}
  #countLabel{font-size:21px}
 }
 .version{position:fixed;right:68px;top:calc(env(safe-area-inset-top) + 6px);z-index:3;font-size:11px;color:#5f6ca3}
@@ -134,7 +139,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.3</div>
+<div class="version">v1.4</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen">
@@ -216,6 +221,9 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <button class="btn small primary" id="resultRematchBtn">もう一度</button>
     <button class="btn small" id="resultHomeBtn2">ホーム</button>
   </div>
+  <div class="seg" id="tileSeg">
+    <button data-type="0" class="on">A 残り9</button><button data-type="1">B 残り9</button>
+  </div>
   <div class="controls" id="controls">
     <button class="iconbtn rotbtn" id="btnRotL" aria-label="左回転">↺</button>
     <canvas id="preview" width="172" height="156"></canvas>
@@ -230,7 +238,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 <div id="rulesPanel" class="panel hidden">
   <div class="card">
     <h2>あそびかた</h2>
-    <p>19マスの盤の真ん中は<b>島</b>。まわりの18マスに、2種類のヘクサタイルを交互に置いていきます。タイルは共用で、置くたびに種類が入れ替わります。</p>
+    <p>19マスの盤の真ん中は<b>島</b>。まわりの18マスにヘクサタイルを置いていきます。タイルはA・Bの2種類が共用で<b>それぞれ9枚</b>。自分の番に、使う種類をAかBか選べます。</p>
     <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると、その場で得点です。役が崩れると点も静かに戻ります。</p>
     <div class="ptable">
       <div class="prow"><span>✦ ラジアン<br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
@@ -238,9 +246,9 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
       <div class="prow"><span>― ストレート<br><small>3つのダイアの鋭角がまっすぐ繋がる（4つ繋がると無効）</small></span><b>1点</b></div>
       <div class="prow"><span>⬡ セット<br><small>3つのダイアが集まって六角形になる</small></span><b>1点</b></div>
       <div class="prow"><span>🪢 チェイン<br><small>ストレートとラジアン／スーパーラジアン／セットがつながる</small></span><b>合計点</b></div>
-      <div class="prow"><span>✦ チェインロープ<br><small>最後に一番長い一本道のダイア数を加点。分岐は長い方だけ</small></span><b>長さ分</b></div>
+      <div class="prow"><span>🪢 チェインロープ<br><small>最後に必ず判定。自分の色のダイアが鋭角同士で繋がる一番長い一本道のダイア数を加点（分岐は長い方だけ。役がなくても数えます）</small></span><b>長さ分</b></div>
     </div>
-    <p>マスをタップして置き場所を選び、↺↻で回して「置く」。もう一度同じマスをタップしても置けます。</p>
+    <p>A／Bを選んでマスをタップし、↺↻で回して「置く」。もう一度同じマスをタップしても置けます。</p>
     <p>2人では黄色は中立色（星屑）。スーパーラジアンだけ黄色を使えます。3人では3色すべて誰かの色です。</p>
     <button class="btn primary" id="btnRulesClose" style="width:100%">とじる</button>
   </div>
@@ -422,15 +430,7 @@ function findPatterns(moves, numPlayers){
     const types = idxs.map(i=>pats[i].type);
     const chain = idxs.length>1 && types.includes('STRAIGHT') &&
       types.some(t=>t==='SET'||t==='RADIANCE'||t==='SUPER_RADIANCE');
-    let rope={pts:0,dias:[],verts:[]};
-    if(chain){
-      const ids=[...new Set(idxs.flatMap(i=>pats[i].dias))].sort((a,b)=>a-b);
-      rope=longestRopeRoute(dias,ids);
-    }
-    idxs.forEach(i=>{
-      pats[i].chain = chain; pats[i].comp = idxs;
-      pats[i].ropePts = rope.pts; pats[i].ropeDias = rope.dias; pats[i].ropeVerts = rope.verts;
-    });
+    idxs.forEach(i=>{ pats[i].chain = chain; pats[i].comp = idxs; });
   });
   return {dias, patterns:pats};
 }
@@ -473,24 +473,34 @@ function liveScoreColors(moves, numPlayers){
   const {patterns} = findPatterns(moves, numPlayers);
   const s=[0,0,0]; patterns.forEach(p=>s[p.color]+=p.pts); return s;
 }
-/* 最終得点: 役の点＋チェインごとのロープ長 */
+/* チェインロープ判定（最後に必ず行う、2026-12-28 梅田さん指示）:
+   役・チェインの有無にかかわらず、各プレイヤーの色のダイア全部の中から、
+   鋭角同士で繋がる一番長い一本道を探し、そのダイア数を加点する。
+   分岐したら長い方だけ。写真の盤面では青4つ・赤5つ。
+   2人対戦の中立色（黄）は数えない。 */
+function ropeRoutes(moves, numPlayers){
+  const dias=allDias(moves), routes=[];
+  const np=numPlayers||2;
+  for(let c=0;c<np;c++){
+    const ids=dias.filter(d=>d.color===c).map(d=>d.id);
+    const r=ids.length?longestRopeRoute(dias,ids):{pts:0,dias:[],verts:[]};
+    routes.push({color:c,ropePts:r.pts,ropeDias:r.dias,ropeVerts:r.verts});
+  }
+  return routes;
+}
+/* 最終得点: 役の点＋各色のチェインロープ長 */
 function scoreColors(moves, numPlayers){
-  const {patterns} = findPatterns(moves, numPlayers);
-  const s=[0,0,0], seen=new Set();
-  patterns.forEach(p=>{
-    s[p.color]+=p.pts;
-    if(p.chain&&!seen.has(p.comp)){ seen.add(p.comp); s[p.color]+=p.ropePts; }
-  });
+  const s=liveScoreColors(moves, numPlayers);
+  ropeRoutes(moves, numPlayers).forEach(r=>{ s[r.color]+=r.ropePts; });
   return s;
 }
 /* CPU評価: 得点＋見込み（あと1つで揃う形） */
 function evaluate(moves, numPlayers){
   const {dias,patterns} = findPatterns(moves, numPlayers);
-  const ev=[0,0,0], seenComp=new Set();
-  patterns.forEach(p=>{
-    ev[p.color]+=p.pts*10;
-    if(p.chain&&!seenComp.has(p.comp)){ seenComp.add(p.comp); ev[p.color]+=p.ropePts*10; }
-  });
+  const ev=[0,0,0];
+  patterns.forEach(p=>{ ev[p.color]+=p.pts*10; });
+  /* ロープは最後に必ず入る確定分なので、現在の最長一本道をそのまま評価する */
+  ropeRoutes(moves, numPlayers).forEach(r=>{ ev[r.color]+=r.ropePts*10; });
   const byV={};
   dias.forEach(d=>d.pts.forEach(p=>{ const k=key2(p[0],p[1]); (byV[k]=byV[k]||{x:p[0],y:p[1],list:[]}).list.push(d); }));
   Object.values(byV).forEach(v=>{
@@ -544,10 +554,20 @@ function evaluate(moves, numPlayers){
   }
   return ev;
 }
+/* タイルはA・Bそれぞれ9枚（共用）。自分の番に種類を選べる */
+function tileCounts(moves){
+  const n=[0,0]; moves.forEach(m=>{ if(m.type===0||m.type===1) n[m.type]++; }); return n;
+}
 function legalMoves(moves){
   const used=new Set(moves.map(m=>m.cell)); used.add('0,0');
-  const type=moves.length%2, out=[];
-  CELLS.forEach(c=>{ if(!used.has(c.id)) for(let rot=0;rot<6;rot++) out.push({cell:c.id,type,rot}); });
+  const counts=tileCounts(moves), out=[];
+  CELLS.forEach(c=>{
+    if(used.has(c.id)) return;
+    for(let type=0;type<2;type++){
+      if(counts[type]>=9) continue;
+      for(let rot=0;rot<6;rot++) out.push({cell:c.id,type,rot});
+    }
+  });
   return out;
 }
 /* CPU: level 0 よわい / 1 ふつう / 2 つよい（2手読み） */
@@ -579,7 +599,7 @@ function cpuChoose(moves, myColor, numPlayers, level, rng){
   return best||cands[0].m;
 }
 if (typeof module!=='undefined' && module.exports)
-  module.exports={CELLS,CELL_BY_ID,tileDias,allDias,findPatterns,longestRopeRoute,liveScoreColors,scoreColors,evaluate,legalMoves,cpuChoose};
+  module.exports={CELLS,CELL_BY_ID,tileDias,allDias,findPatterns,longestRopeRoute,ropeRoutes,tileCounts,liveScoreColors,scoreColors,evaluate,legalMoves,cpuChoose};
 </script>
 <script>
 'use strict';
@@ -760,7 +780,7 @@ let mode='cpu2';           /* cpu2 cpu3 local2 local3 online */
 let cpuLevel=1;
 const game={
   moves:[], numPlayers:2, phase:'idle', /* idle playing counting result */
-  ghostCell:null, ghostRot:0, lastMoveAt:0, animMove:-1,
+  ghostCell:null, ghostRot:0, tileType:0, ghostType:0, pendingIntent:false, lastMoveAt:0, animMove:-1,
   liveScores:[0,0,0], levels:{}, burst:null, eventQueue:[], eventUntil:0,
   count:{seq:[],idx:0,started:0,scores:[0,0,0],active:null,ropeT:0,added:0},
   names:['青','赤','黄']
@@ -1048,7 +1068,7 @@ function drawBoard(now){
   if(game.phase==='playing'&&game.ghostCell&&(isHumanTurn()||mode.startsWith('cpu'))){
     const cell=CELL_BY_ID[game.ghostCell];
     const pulse=REDUCED_MOTION?0.82:0.72+0.2*Math.sin(now/240);
-    tileDias(cell,game.moves.length%2,game.ghostRot)
+    tileDias(cell,game.ghostType,game.ghostRot)
       .forEach(d=>{ d.move=game.moves.length; drawDia(bctx,d,pulse,0.94,1); });
     hexPath(bctx,BX(cell.x),BY(cell.y),boardScale*1.0);
     bctx.strokeStyle='rgba(255,255,255,0.9)'; bctx.lineWidth=2;
@@ -1123,7 +1143,7 @@ function isHumanTurn(){
   if(game.phase!=='playing') return false;
   const turn=game.moves.length%game.numPlayers;
   if(mode.startsWith('local')) return true;
-  if(mode==='online') return NET&&turn===NET.myIndex;
+  if(mode==='online') return NET&&turn===NET.myIndex&&!game.pendingIntent;
   return turn===0;
 }
 let gameGen=0;
@@ -1221,18 +1241,33 @@ function startGame(){
   gameGen++;
   clearEventFx(); clearCountTimers();
   game.moves=[]; game.phase='playing'; game.ghostCell=null; game.ghostRot=0;
+  game.tileType=0; game.ghostType=0; game.pendingIntent=false;
   game.animMove=-1; game.liveScores=[0,0,0]; game.levels={};
   game.count.scores=[0,0,0]; game.count.active=null; game.count.added=0;
   $('resultPanel').classList.add('hidden');
   $('resultBar').classList.add('hidden');
   $('skipBtn').classList.add('hidden');
-  $('controls').classList.remove('hidden');
+  $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
   show('game'); resizeBoard(); updateUI(); kickAnim();
   maybeCpu();
 }
+function remainingTiles(){ const n=tileCounts(game.moves); return [9-n[0],9-n[1]]; }
+function ensureTileType(){
+  const rem=remainingTiles();
+  if(rem[game.tileType]<=0&&rem[1-game.tileType]>0) game.tileType=1-game.tileType;
+  if(isHumanTurn()) game.ghostType=game.tileType;
+}
 function updateUI(){
+  ensureTileType();
   const names=playerNames(), turn=game.moves.length%game.numPlayers;
-  const typeName=game.moves.length%2===0?'Aタイプ':'Bタイプ';
+  const typeName=game.tileType===0?'Aタイプ':'Bタイプ';
+  const rem=remainingTiles();
+  [...$('tileSeg').children].forEach((b,i)=>{
+    b.textContent=(i===0?'A':'B')+' 残り'+rem[i];
+    const activeType=(mode.startsWith('cpu')&&game.ghostCell&&!isHumanTurn())?game.ghostType:game.tileType;
+    b.classList.toggle('on',activeType===i);
+    b.disabled=rem[i]<=0||!isHumanTurn();
+  });
   if(game.phase==='playing'){
     const col=COLORS[turn];
     $('turnInfo').innerHTML='<span class="chip" style="background:'+col.css+';color:'+col.css+'"></span>'+
@@ -1261,7 +1296,8 @@ function drawPreview(){
   if(game.phase!=='playing') return;
   const cell={id:'0,0',q:0,r:0,x:0,y:0};
   const R=64, cx=cv.width/2, cy=cv.height/2;
-  tileDias(cell,game.moves.length%2,game.ghostRot).forEach(d=>{
+  const previewType=(mode.startsWith('cpu')&&game.ghostCell&&!isHumanTurn())?game.ghostType:game.tileType;
+  tileDias(cell,previewType,game.ghostRot).forEach(d=>{
     d.move=game.moves.length;
     const spr=galaxySprite(d.color,d.sector,1,(d.move+d.sector)%3);
     const size=2*GAL_R*R*0.92/0.94;
@@ -1269,20 +1305,22 @@ function drawPreview(){
   });
   ctx.fillStyle='rgba(220,230,255,0.85)';
   ctx.font='700 19px sans-serif'; ctx.textAlign='center';
-  ctx.fillText(game.moves.length%2===0?'A':'B',cx,cy+7);
+  ctx.fillText(previewType===0?'A':'B',cx,cy+7);
 }
 function placeMove(move){
   const before=game.moves.slice();
   game.moves.push(move);
   game.animMove=game.moves.length-1; game.lastMoveAt=performance.now();
-  game.ghostCell=null;
+  game.ghostCell=null; ensureTileType();
   AudioSys.se('place');
   if(navigator.vibrate) try{navigator.vibrate(12);}catch(e){}
   detectMoveEvents(before,game.moves);
   kickAnim();
   if(game.moves.length>=18){
     game.phase='counting'; game.count.scores=game.liveScores.slice();
-    updateUI();
+    $('controls').classList.add('hidden'); $('tileSeg').classList.add('hidden');
+    $('skipBtn').classList.remove('hidden');
+    resizeBoard(); updateUI();
     const gen=gameGen;
     const wait=Math.max(900,game.eventUntil-performance.now()+250);
     setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },wait);
@@ -1301,7 +1339,7 @@ function maybeCpu(){
     if(game.moves.length%game.numPlayers!==turn) return;
     const mv=cpuChoose(game.moves,turn,game.numPlayers,cpuLevel);
     /* CPUの置き場所を一瞬見せる */
-    game.ghostCell=mv.cell; game.ghostRot=mv.rot; drawBoard(); kickAnim();
+    game.ghostCell=mv.cell; game.ghostRot=mv.rot; game.ghostType=mv.type; updateUI(); kickAnim();
     setTimeout(()=>{
       if(gen!==gameGen||mode!==atMode||game.phase!=='playing'||game.moves.length!==atMoves) return;
       game.ghostCell=null; placeMove(mv);
@@ -1327,11 +1365,18 @@ boardCv.addEventListener('pointerdown',e=>{
 });
 function confirmPlace(){
   if(!isHumanTurn()||!game.ghostCell) return;
-  const move={cell:game.ghostCell,type:game.moves.length%2,rot:game.ghostRot};
+  ensureTileType();
+  if(remainingTiles()[game.tileType]<=0){ toast('そのタイルはもうないよ'); return; }
+  const move={cell:game.ghostCell,type:game.tileType,rot:game.ghostRot};
   if(mode==='online'){ netSendIntent(move); return; }
   placeMove(move);
 }
 $('placeBtn').onclick=()=>{ AudioSys.init(); confirmPlace(); };
+$('tileSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.disabled||!isHumanTurn()) return;
+  game.tileType=+b.dataset.type; game.ghostType=game.tileType;
+  AudioSys.init(); AudioSys.se('select'); updateUI(); kickAnim();
+});
 $('btnRotL').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return; game.ghostRot=(game.ghostRot+5)%6; AudioSys.se('rotate',-1); updateUI(); kickAnim(); };
 $('btnRotR').onclick=()=>{ if(game.phase!=='playing'||(!mode.startsWith('local')&&!isHumanTurn()))return; game.ghostRot=(game.ghostRot+1)%6; AudioSys.se('rotate',1); updateUI(); kickAnim(); };
 
@@ -1340,19 +1385,14 @@ function startCounting(){
   if(game.phase!=='counting'||game.moves.length<18) return;
   clearEventFx();
   refreshBoardState();
-  const {patterns}=findPatterns(game.moves,game.numPlayers);
-  const seq=[], seen=new Set();
-  patterns.forEach(p=>{
-    if(!p.chain||p.color>=game.numPlayers||seen.has(p.comp)) return;
-    seen.add(p.comp);
-    seq.push({color:p.color,ropePts:p.ropePts,ropeDias:p.ropeDias,ropeVerts:p.ropeVerts});
-  });
+  /* チェインロープは最後に必ず判定する（役・チェインがなくても各色を数える） */
+  const seq=ropeRoutes(game.moves,game.numPlayers);
   /* 小さいロープから数え、一番長いロープを最後の逆転要素にする */
   seq.sort((a,b)=>a.ropePts-b.ropePts||a.color-b.color);
   game.count.seq=seq; game.count.idx=0;
   game.count.scores=game.liveScores.slice(); game.count.active=null; game.count.added=0;
-  $('controls').classList.add('hidden');
-  if(seq.length) $('skipBtn').classList.remove('hidden');
+  $('controls').classList.add('hidden'); $('tileSeg').classList.add('hidden');
+  $('skipBtn').classList.remove('hidden');
   resizeBoard();
   updateUI(); kickAnim();
   if(!seq.length){ finishCounting(); return; }
@@ -1372,7 +1412,7 @@ function nextCountGroup(){
     showCountLabel('🪢 '+names[group.color]+'のロープ ＋'+group.ropePts,
       COLORS[group.color].css);
     AudioSys.se(isLast?'chain':'yaku');
-    const dur=REDUCED_MOTION?500:Math.max(950,group.ropePts*300);
+    const dur=REDUCED_MOTION?500:Math.min(2400,Math.max(950,group.ropePts*300));
     const t0=performance.now(), gen=gameGen;
     const anim=now=>{
       if(gen!==gameGen||game.phase!=='counting'||game.count.active!==group) return;
@@ -1401,10 +1441,11 @@ function nextCountGroup(){
 }
 function showCountLabel(text,color){
   const el=$('countLabel'); el.textContent=text; el.style.color=color; el.style.opacity=1;
-  el.style.fontSize=Math.min(30,innerWidth*0.07,(innerWidth-20)/Math.max(8,text.length*0.98))+'px';
-  /* 盤に重ならない位置へ: 縦は盤の上、横は左の空きスペース */
   const r=boardCv.getBoundingClientRect();
-  if(innerWidth>innerHeight&&r.left>190){
+  const availW=(innerWidth>innerHeight&&r.left>150)?r.left-16:innerWidth-20;
+  el.style.fontSize=Math.min(30,innerWidth*0.07,availW/Math.max(8,text.length*0.98))+'px';
+  /* 盤に重ならない位置へ: 縦は盤の上、横は左の空きスペース */
+  if(innerWidth>innerHeight&&r.left>150){
     el.style.left=(r.left/2)+'px'; el.style.top='46%';
   }else{
     el.style.left='50%';
@@ -1413,7 +1454,7 @@ function showCountLabel(text,color){
 }
 function hideCountLabel(){ $('countLabel').style.opacity=0; }
 $('skipBtn').onclick=()=>{
-  clearCountTimers();
+  clearCountTimers(); clearEventFx();
   game.count.scores=scoreColors(game.moves,game.numPlayers);
   game.count.active=null; hideCountLabel();
   finishCounting();
@@ -1433,8 +1474,8 @@ function finishCounting(){
       const n=ps.filter(p=>p.type===t).length;
       return n?PAT_LABEL[t].slice(2)+'×'+n:null;
     }).filter(Boolean).join('・')||'模様なし';
-    const ropeSeen=new Set(); let ropePts=0;
-    ps.forEach(p=>{ if(p.chain&&!ropeSeen.has(p.comp)){ ropeSeen.add(p.comp); ropePts+=p.ropePts; } });
+    const rope=ropeRoutes(game.moves,game.numPlayers).find(r=>r.color===c);
+    const ropePts=rope?rope.ropePts:0;
     const chain=ropePts?'<br><span style="white-space:nowrap">🪢ロープ＋'+ropePts+'</span>':'';
     const row=document.createElement('div'); row.className='prow';
     row.innerHTML='<span><span class="chip" style="background:'+COLORS[c].css+';color:'+COLORS[c].css+'"></span>'+
@@ -1450,7 +1491,7 @@ function finishCounting(){
   $('resultRematchBtn').textContent=mode==='online'?'もう一度（相手もOK）':'もう一度';
   /* 勝利後も盤面のまま確認できるよう、結果パネルは自動で開かず
      盤の下の小さなバーだけ出す。内訳はボタンで開く（2026-12-28 梅田さん指示） */
-  $('controls').classList.add('hidden');
+  $('controls').classList.add('hidden'); $('tileSeg').classList.add('hidden');
   $('resultBar').classList.remove('hidden');
   $('msg').textContent='盤面を確認できます';
   AudioSys.se('win');
@@ -1490,7 +1531,7 @@ function goHome(){
   clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null; game.ghostCell=null;
   $('resultPanel').classList.add('hidden'); $('skipBtn').classList.add('hidden');
   $('resultBar').classList.add('hidden');
-  $('controls').classList.remove('hidden');
+  $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
   AudioSys.startBgm(); show('menu');
 }
 $('btnHome').onclick=()=>{
@@ -1527,7 +1568,7 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ================= オンライン（Supabase Realtime） ================= */
 const SB_URL='https://dyclzavipuynrpaqaxje.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5Y2x6YXZpcHV5bnJwYXFheGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk2NzIsImV4cCI6MjExMTk2NTY3Mn0.GwrsPCGrNlZVSmiT2WVqwu2qpRjnQ5J7ogKU0xf4stQ';
-const RULE_VERSION=4; /* スーパーラジアン修正: 自分のラジアン＋黄のラジアンが同じ中心に交互（2人対戦のみ） */
+const RULE_VERSION=5; /* A/Bタイル選択（各9枚）＋チェインロープは最後に必ず判定 */
 let NET=null, inviteParams=null;
 try{
   const q=new URLSearchParams(location.search);
@@ -1678,7 +1719,7 @@ function onPeers(net){
         if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
           gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null;
           hideCountLabel(); $('skipBtn').classList.add('hidden');
-          $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden');
+          $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
           show('onlineMenu');
         }
       }
@@ -1697,7 +1738,21 @@ function broadcastState(){
   if(!NET||!NET.authority) return;
   netSend({type:'state',round:NET.round,moves:game.moves,guest:NET.oppInstanceId,ruleVersion:RULE_VERSION});
 }
+function validOnlineMoves(moves){
+  if(!Array.isArray(moves)||moves.length>18) return false;
+  const cells=new Set(), counts=[0,0];
+  for(const m of moves){
+    if(!m||typeof m.cell!=='string'||!Object.prototype.hasOwnProperty.call(CELL_BY_ID,m.cell)||m.cell==='0,0') return false;
+    if(cells.has(m.cell)) return false; cells.add(m.cell);
+    if(!Number.isInteger(m.type)||m.type<0||m.type>1) return false;
+    if(++counts[m.type]>9) return false;
+    if(!Number.isInteger(m.rot)||m.rot<0||m.rot>=6) return false;
+  }
+  return true;
+}
 function applyOnlineMoves(moves){
+  if(!validOnlineMoves(moves)) return;
+  game.pendingIntent=false;
   const before=game.moves.slice();
   const prev=before.length;
   game.moves=moves;
@@ -1709,7 +1764,10 @@ function applyOnlineMoves(moves){
   }else refreshBoardState();
   game.ghostCell=null;
   if(moves.length>=18&&game.phase==='playing'){
-    game.phase='counting'; game.count.scores=game.liveScores.slice(); updateUI();
+    game.phase='counting'; game.count.scores=game.liveScores.slice();
+    $('controls').classList.add('hidden'); $('tileSeg').classList.add('hidden');
+    $('skipBtn').classList.remove('hidden');
+    resizeBoard(); updateUI();
     const gen=gameGen;
     const wait=Math.max(900,game.eventUntil-performance.now()+250);
     setTimeout(()=>{ if(gen===gameGen&&game.phase==='counting') startCounting(); },wait);
@@ -1728,20 +1786,22 @@ function onNetMessage(net,msg){
     if(msg.ruleVersion!==undefined) net.peerRuleVersion=msg.ruleVersion;
     updateOnlineUI();
   }else if(msg.type==='start'&&!net.authority){
-    if(msg.ruleVersion!==undefined&&msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
+    if(msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
     net.started=true; net.round=msg.round||0; net.rematch=[false,false];
     mode='online'; game.numPlayers=2; AudioSys.startBgm(); startGame();
     if(Array.isArray(msg.moves)) applyOnlineMoves(msg.moves);
   }else if(msg.type==='state'&&!net.authority){
-    if(msg.ruleVersion!==undefined&&msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
+    if(msg.ruleVersion!==RULE_VERSION){ toast('版が違うので対戦できません'); return; }
     if(!net.started){ net.started=true; mode='online'; game.numPlayers=2; startGame(); }
     if(Array.isArray(msg.moves)) applyOnlineMoves(msg.moves);
   }else if(msg.type==='intent'&&net.authority&&msg.from===net.oppInstanceId){
     const mv=msg.move;
-    if(game.phase!=='playing'||game.moves.length%2!==1) return;
-    if(!mv||typeof mv.cell!=='string'||!Object.prototype.hasOwnProperty.call(CELL_BY_ID,mv.cell)||mv.cell==='0,0') return;
-    if(game.moves.some(m=>m.cell===mv.cell)) return;
-    if(mv.type!==game.moves.length%2||!Number.isInteger(mv.rot)||mv.rot<0||mv.rot>=6) return;
+    const ok=game.phase==='playing'&&game.moves.length%2===1&&mv&&
+      typeof mv.cell==='string'&&Object.prototype.hasOwnProperty.call(CELL_BY_ID,mv.cell)&&mv.cell!=='0,0'&&
+      !game.moves.some(m=>m.cell===mv.cell)&&
+      Number.isInteger(mv.type)&&mv.type>=0&&mv.type<=1&&tileCounts(game.moves)[mv.type]<9&&
+      Number.isInteger(mv.rot)&&mv.rot>=0&&mv.rot<6;
+    if(!ok){ broadcastState(); return; }
     placeMove({cell:mv.cell,type:mv.type,rot:mv.rot});
     broadcastState();
   }else if(msg.type==='rematch'){
@@ -1755,7 +1815,7 @@ function onNetMessage(net,msg){
     if(game.phase==='playing'||game.phase==='counting'||game.phase==='result'){
       gameGen++; clearCountTimers(); clearEventFx(); game.phase='idle'; game.count.active=null;
       hideCountLabel(); $('skipBtn').classList.add('hidden');
-      $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden');
+      $('resultPanel').classList.add('hidden'); $('controls').classList.remove('hidden'); $('tileSeg').classList.remove('hidden');
       show('onlineMenu');
     }
   }
@@ -1765,9 +1825,10 @@ function netSendIntent(move){
   if(NET.authority){
     placeMove(move); broadcastState();
   }else{
+    game.pendingIntent=true;
     netSend({type:'intent',move});
-    game.ghostCell=null; $('msg').textContent='置きました。相手の番です';
-    $('placeBtn').disabled=true;
+    game.ghostCell=null; updateUI();
+    $('msg').textContent='置きました。相手の番です';
   }
 }
 function startOnlineRound(){
