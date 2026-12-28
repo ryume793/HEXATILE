@@ -134,7 +134,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v1.2</div>
+<div class="version">v1.3</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen">
@@ -234,7 +234,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
     <p>自分の色（<span style="color:#6fc3ff">青</span>・<span style="color:#ff7a6b">赤</span>・<span style="color:#ffe066">黄</span>）の菱形（ダイア）を3つ使って模様を作ると、その場で得点です。役が崩れると点も静かに戻ります。</p>
     <div class="ptable">
       <div class="prow"><span>✦ ラジアン<br><small>3つのダイアが放射状に集まる</small></span><b>2点</b></div>
-      <div class="prow"><span>✦ スーパーラジアン<br><small>2人対戦のみ。自分の色1つと中立色（黄）2つで放射状に集まる</small></span><b>3点</b></div>
+      <div class="prow"><span>✦ スーパーラジアン<br><small>2人対戦のみ。自分の色のラジアンと中立色（黄）のラジアンが同じ中心に交互に集まる</small></span><b>3点</b></div>
       <div class="prow"><span>― ストレート<br><small>3つのダイアの鋭角がまっすぐ繋がる（4つ繋がると無効）</small></span><b>1点</b></div>
       <div class="prow"><span>⬡ セット<br><small>3つのダイアが集まって六角形になる</small></span><b>1点</b></div>
       <div class="prow"><span>🪢 チェイン<br><small>ストレートとラジアン／スーパーラジアン／セットがつながる</small></span><b>合計点</b></div>
@@ -347,16 +347,42 @@ function findPatterns(moves, numPlayers){
       if (cols[0]===cols[1]&&cols[1]===cols[2]){
         if (near) pats.push({color:cols[0],type:'SET',pts:1,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
         else pats.push({color:cols[0],type:'RADIANCE',pts:2,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
-      }else if (far&&numPlayers===2){
-        /* スーパーラジアン（2人対戦のみ、2026-12-28 梅田さん追加）:
-           自分の色1つ＋中立色（黄）2つが放射状に集まる形で3点 */
-        const yellows=cols.filter(c=>c===2).length;
-        const own=cols.find(c=>c<2);
-        if (yellows===2&&own!==undefined&&cols.filter(c=>c===own).length===1)
-          pats.push({color:own,type:'SUPER_RADIANCE',pts:3,dias:sel.map(d=>d.id),cx:v.x,cy:v.y});
       }
     }
   });
+  /* スーパーラジアン（2人対戦のみ、2026-12-28 梅田さん写真で修正）:
+     自分の色のラジアン（中心のまわりに自分のダイア3つ）と
+     中立色（黄）のラジアン（黄のダイア3つ）が、同じ中心点に
+     交互に集まった形。写真では中心の一点に青3つと黄3つが
+     一つ置きに並んでいる。自分のラジアン2点と黄のラジアンを
+     置き換えて、スーパーラジアン3点として数える（二重計上しない）。 */
+  if (numPlayers===2){
+    const used=new Set(), supers=[];
+    pats.forEach((p,i)=>{
+      if (used.has(i)) return;
+      if (p.type==='RADIANCE'&&p.color<2){
+        const j=pats.findIndex((q,j)=>j!==i&&!used.has(j)&&
+          q.type==='RADIANCE'&&q.color===2&&
+          Math.abs(q.cx-p.cx)<1e-6&&Math.abs(q.cy-p.cy)<1e-6);
+        if (j>=0){
+          const all=[...p.dias,...pats[j].dias];
+          const angs=all.map(id=>Math.atan2(dias[id].cy-p.cy,dias[id].cx-p.cx))
+                        .sort((a,b)=>a-b);
+          const gaps=angs.map((a,k)=>k<angs.length-1?angs[k+1]-a:angs[0]+2*Math.PI-a);
+          /* 6つのダイアが中心のまわりに60度ずつ、色が交互に並ぶこと */
+          const alternating=all.length===6&&new Set(all).size===6&&
+            gaps.every(g=>Math.abs(g-Math.PI/3)<0.01);
+          if (alternating){
+            used.add(i); used.add(j);
+            supers.push({color:p.color,type:'SUPER_RADIANCE',pts:3,
+              dias:all.slice().sort((a,b)=>a-b),cx:p.cx,cy:p.cy});
+          }
+        }
+      }
+    });
+    const merged=pats.filter((p,i)=>!used.has(i)).concat(supers);
+    pats.length=0; pats.push(...merged);
+  }
   /* ストレート: ひし形の鋭角（pts[1]・pts[3]）が3つまっすぐ繋がる並びだけ。
      中心を結ぶ線が長い対角線（鋭角同士を結ぶ線）と平行で、鋭角同士が接する。
      中心がまっすぐ並ぶだけ（鋭角が接しない）並びは数えない（2026-12-28 梅田さん修正）。 */
@@ -478,20 +504,26 @@ function evaluate(moves, numPlayers){
           ((Math.abs(d0-0.5)<0.01&&Math.abs(d1-0.5)<0.01)||
            (Math.abs(d0-SQ3/2)<0.01&&Math.abs(d1-SQ3/2)<0.01))) ev[col]+=2.2;
     }
-    /* スーパーラジアン見込み（2人対戦のみ）: 自分の色1つ＋黄2つで3点。
-       黄2つが揃った形は次に自分の色を置けば完成するので両者に見込み、
-       自分の色＋黄の形は黄がもう1つ来れば完成するのでその色に見込み */
+    /* スーパーラジアン見込み（2人対戦のみ）:
+       同じ中心で自分のラジアンと黄のラジアンが交互に揃う形。
+       中心まわりの6方向を一つ置きの2組に分け、自分の色が一方、
+       黄が他方に集まっているかを見る。完成できるのは
+       「自分2＋黄2で、中心まわりの3セル目がまだ空き」の形だけ
+       （3セル埋まった時点で揃っていなければ永久に完成しない）。
+       自分のラジアンと黄のラジアンは3枚目で同時に完成する。 */
     if (numPlayers===2){
       const far=v.list.filter(d=>Math.abs(Math.hypot(d.cx-v.x,d.cy-v.y)-SQ3/2)<0.01);
-      const superDone=[0,1].map(col=>patterns.some(p=>p.type==='SUPER_RADIANCE'&&p.color===col&&
-        Math.abs(p.cx-v.x)<0.01&&Math.abs(p.cy-v.y)<0.01));
-      for (let i=0;i<far.length;i++) for (let j=i+1;j<far.length;j++){
-        const a=far[i], b=far[j];
-        const ang=Math.abs(Math.atan2(a.cy-v.y,a.cx-v.x)-Math.atan2(b.cy-v.y,b.cx-v.x));
-        if (Math.abs(Math.min(ang,2*Math.PI-ang)-2*Math.PI/3)>=0.01) continue;
-        if (a.color===2&&b.color===2){ if(!superDone[0])ev[0]+=2.8; if(!superDone[1])ev[1]+=2.8; }
-        else if (a.color===2&&b.color<2&&!superDone[b.color]) ev[b.color]+=1.8;
-        else if (b.color===2&&a.color<2&&!superDone[a.color]) ev[a.color]+=1.8;
+      /* farダイアの角度は30度の奇数倍なので、60度刻みの区画はfloorで分ける */
+      const slot=d=>((Math.floor((Math.atan2(d.cy-v.y,d.cx-v.x)+Math.PI)/(Math.PI/3))%6)+6)%6;
+      for (let col=0;col<2;col++){
+        if (patterns.some(p=>p.type==='SUPER_RADIANCE'&&p.color===col&&
+            Math.abs(p.cx-v.x)<0.01&&Math.abs(p.cy-v.y)<0.01)) continue;
+        for (let parity=0;parity<2;parity++){
+          const own=far.filter(d=>d.color===col&&slot(d)%2===parity).length;
+          const yel=far.filter(d=>d.color===2&&slot(d)%2!==parity).length;
+          /* farが4つ＝中心まわりの3セル中2セルだけ配置済みで、完成の余地がある */
+          if (own===2&&yel===2&&far.length===4) ev[col]+=0.7;
+        }
       }
     }
   });
@@ -1495,7 +1527,7 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ================= オンライン（Supabase Realtime） ================= */
 const SB_URL='https://dyclzavipuynrpaqaxje.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5Y2x6YXZpcHV5bnJwYXFheGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODk2NzIsImV4cCI6MjExMTk2NTY3Mn0.GwrsPCGrNlZVSmiT2WVqwu2qpRjnQ5J7ogKU0xf4stQ';
-const RULE_VERSION=3; /* スーパーラジアン追加（2人対戦のみ） */
+const RULE_VERSION=4; /* スーパーラジアン修正: 自分のラジアン＋黄のラジアンが同じ中心に交互（2人対戦のみ） */
 let NET=null, inviteParams=null;
 try{
   const q=new URLSearchParams(location.search);
