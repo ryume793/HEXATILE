@@ -151,7 +151,7 @@ input[type=text]{width:100%;appearance:none;border:1px solid rgba(170,190,255,.5
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="version">v2.2</div>
+<div class="version">v2.3</div>
 
 <!-- 入口 -->
 <div id="gate" class="screen" tabindex="0" role="button" aria-label="タップしてはじめる">
@@ -795,7 +795,11 @@ const AudioSys = {
 };
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) AudioSys.stopBgm();
-  else if(!$('gate').classList.contains('hidden')===false && game.phase!=='result') AudioSys.startBgm();
+  else{
+    if(!$('gate').classList.contains('hidden')===false && game.phase!=='result') AudioSys.startBgm();
+    /* 背景で止めたアニメーションを、盤面が見えている時だけ再開する */
+    if(!$('game').classList.contains('hidden')){ drawBoard(); kickAnim(); }
+  }
 });
 function updateSoundBtn(){ $('btnSound').textContent=AudioSys.on?'🔊':'🔇'; const b=$('btnSoundMenu'); if(b)b.textContent=(AudioSys.on?'🔊':'🔇')+' 音'; }
 function toggleSound(){
@@ -1239,6 +1243,342 @@ function birthProgress(now){
   return clamp01((now-game.birth.started)/BIRTH_MS);
 }
 const REDUCED_MOTION=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ブラックホール P3（2026-12-29 梅田さん「P3で実装して」）:
+   青白い高温降着円盤＋細いジェット。提案 make_photo_proposals.py の P3
+   （incl=0.23 / tilt=-0.16 / cool / lens=0.9 / disk_gain=1.25 / jet=0.35）の
+   数式を移植し、ガス模様が円盤に沿って流れ、明るい側（ドップラー）は
+   左に固定されたまま回る。事前描画スプライト30コマ（約3秒ループ）を
+   30fps上限の既存ループで切り替えるだけなので、盤全体の再描画は増えない。
+   スプライト生成はアイドル時に少しずつ（1スライス6ms以内）行い、
+   起動直後・タップ直後・誕生／役演出・カウント中は休む。
+   reduced-motion では静止画1コマだけ。星は盤の星空と二重になるので入れない。 */
+const BH_PX=240, BH_FRAMES=30, BH_LOOP_MS=3000, BH_R=1.80; /* 半径（盤の単位） */
+const bhFrames=[]; let bhReadyCount=0, bhGenDone=false;
+const bhStats={slices:0,maxSliceMs:0,totalGenMs:0,framesReady:0};
+let bhClock=0, bhLastNow=0;
+const BH_SIN=new Float32Array(8192);
+for(let i=0;i<8192;i++) BH_SIN[i]=Math.sin(i/8192*2*Math.PI);
+const bhSin=v=>BH_SIN[((v*1303.797)|0)&8191];
+const bhClip=(v,a,b)=>v<a?a:(v>b?b:v);
+const bhSmooth=(a,b,x)=>{ const u=bhClip((x-a)/(b-a),0,1); return u*u*(3-2*u); };
+/* 乱流成分（提案と同じ分布。時間位相はループで繋がるよう整数サイクル化） */
+function bhComps(n,spiral,logScale,logOff,thetaOff,timeScale){
+  const rng=bhComps.rng, list=[]; let wsum=0;
+  for(let i=0;i<n;i++){
+    const a=2+rng()*7, b=6+rng()*20, ph=rng()*2*Math.PI, w=0.25+rng()*0.75;
+    /* phase = a*3*(logScale*logr+logOff) + b*((theta+thetaOff)-spiral*(logScale*logr+logOff)) + ph */
+    list.push({
+      cl:3*a*logScale-b*spiral*logScale, ct:b,
+      c0:3*a*logOff+b*thetaOff-b*spiral*logOff+ph, w,
+      cyc:Math.max(1,Math.round((1.2+0.12*b)*timeScale*1.4*BH_LOOP_MS/1000/(2*Math.PI)))
+    });
+    wsum+=w;
+  }
+  list.forEach(c=>c.w/=wsum);
+  return list;
+}
+bhComps.rng=mulberry32(20261229);
+const BH_TURB=bhComps(28,2.4,1,0,0,1);
+const BH_TURB2=bhComps(16,3.1,1.7,3.1,1.3,1.35);
+const BH_LENS_TURB=bhComps(12,1.2,1,0,0,0.8);
+let BH_ST=null; /* 静的フィールド（全コマ生成後に解放） */
+function bhStaticInit(){
+  const N=BH_PX*BH_PX;
+  BH_ST={
+    logr:new Float32Array(N), theta:new Float32Array(N),
+    loger:new Float32Array(N), ang:new Float32Array(N),
+    backF:new Float32Array(N), frontF:new Float32Array(N),
+    lensBase:new Float32Array(N), jetBase:new Float32Array(N),
+    glow:new Float32Array(N), ring:new Float32Array(N),
+    diskCol:new Uint8Array(N*3), lensCol:new Uint8Array(N*3),
+    shadow:new Uint8Array(N), kind:new Uint8Array(N)
+  };
+}
+function bhStaticRow(py){
+  const S=BH_ST, W=BH_PX, incl=0.23, tilt=-0.16;
+  const ct=Math.cos(tilt), st=Math.sin(tilt);
+  const hot=[0.96,0.99,1.0], mid=[0.55,0.78,1.0], cool=[0.20,0.34,0.72];
+  const y=(py+0.5)/W*2-1;
+  for(let px=0;px<W;px++){
+    const i=py*W+px, x=(px+0.5)/W*2-1;
+    const xr=ct*x+st*y, yr=-st*x+ct*y;
+    const yd=yr/incl, r=Math.hypot(xr,yd), theta=Math.atan2(yd,xr);
+    const rr=Math.hypot(x,y), ang=Math.atan2(y,x);
+    S.logr[i]=Math.log(Math.max(r,1e-4)); S.theta[i]=theta; S.ang[i]=ang;
+    /* 円盤: 鋭い内縁＋べき乗の減衰、ドップラーで左が明るく青い */
+    const prof=bhSmooth(0.40,0.465,r)*
+      Math.exp(-Math.max(r-0.46,0)*2.9)*bhSmooth(1.08,0.78,r);
+    const dop=bhClip(-xr/Math.max(r,1e-3),-1,1), beam=1+0.55*dop;
+    const mFront=yr>-0.012?bhSmooth(-0.05,0.05,yr):0;
+    const mBack=yr<=0.012?bhSmooth(0.05,-0.05,yr):0;
+    S.backF[i]=prof*mBack*beam*1.25;
+    S.frontF[i]=prof*mFront*beam*1.25;
+    if(S.backF[i]<0.002) S.backF[i]=0;
+    if(S.frontF[i]<0.002) S.frontF[i]=0;
+    const u=bhClip((r-0.44)/0.55,0,1), u2=bhClip((r-0.75)/0.6,0,1);
+    for(let c=0;c<3;c++){
+      let col=hot[c]*(1-u)+mid[c]*u;
+      col=col*(1-u2)+cool[c]*u2;
+      col+=([-0.06,0,0.10][c])*Math.max(dop,0)+([0.10,-0.03,-0.06][c])*Math.max(-dop,0);
+      S.diskCol[i*3+c]=Math.round(bhClip(col,0,1.2)*200);
+    }
+    /* 重力レンズ: 影の上下に回り込む円盤の像（上弧が強い） */
+    let lens=0, lensColW=[0,0,0], erAvg=0;
+    [[-1,1.35],[1,0.35]].forEach(([sgn,gain])=>{
+      const ey=(y-sgn*0.015)/0.86, er=Math.hypot(x,ey);
+      const band=Math.exp(-((er-0.50)*(er-0.50))/(2*0.034*0.034));
+      const mask=sgn<0?bhClip((-Math.sin(ang)-0.02)*2.4,0,1)
+                      :bhClip((Math.sin(ang)-0.18)*2.0,0,1);
+      const dopL=bhClip(-x/Math.max(rr,1e-3),-1,1);
+      const lb=band*mask*(1+0.35*dopL)*0.95*0.9*gain;
+      if(lb<=0) return;
+      const lu=bhClip((er-0.4)/0.3,0,1);
+      for(let c=0;c<3;c++) lensColW[c]+=lb*(hot[c]*(1-lu)+mid[c]*lu);
+      erAvg+=lb*er; lens+=lb;
+    });
+    if(lens<0.003) lens=0;
+    S.lensBase[i]=lens;
+    S.loger[i]=Math.log(Math.max(lens>0?erAvg/lens:0.5,1e-3));
+    if(lens>0) for(let c=0;c<3;c++)
+      S.lensCol[i*3+c]=Math.round(bhClip(lensColW[c]/lens,0,1.2)*200);
+    /* 影と光子リング */
+    S.shadow[i]=Math.round(bhSmooth(0.365,0.345,rr)*255);
+    const ring=Math.exp(-((rr-0.368)*(rr-0.368))/(2*0.006*0.006))*
+      (0.75+0.55*bhClip(-Math.cos(ang),-1,1));
+    S.ring[i]=ring<0.004?0:ring;
+    /* 細いジェット（上下）。隣マスを壊さないよう長さはフェードで抑える */
+    const along=Math.abs(y)-0.30;
+    let jet=0;
+    if(along>-0.05){
+      const width=0.018+0.05*Math.max(along,0);
+      jet=Math.exp(-(x*x)/(2*width*width))*bhSmooth(0,0.12,along)*
+        Math.exp(-Math.max(along,0)*1.5)*0.35*bhSmooth(0.92,0.62,Math.abs(y));
+    }
+    S.jetBase[i]=jet<0.004?0:jet;
+    /* ブルームの近似（影の中は黒いまま） */
+    let glow=(Math.exp(-(rr/0.62)*(rr/0.62))*0.055+
+      Math.exp(-(yr/0.20)*(yr/0.20))*Math.exp(-(xr/0.62)*(xr/0.62))*0.075)*
+      bhSmooth(0.30,0.46,rr)+Math.exp(-Math.pow((rr-0.36)/0.07,2))*0.04;
+    S.glow[i]=glow<0.004?0:glow;
+    S.kind[i]=(S.backF[i]||S.frontF[i]?1:0)|(lens?2:0)|(S.jetBase[i]?4:0)|
+      (S.glow[i]||S.ring[i]||S.shadow[i]?8:0);
+  }
+}
+function bhFrameRow(frame,py,img){
+  const S=BH_ST, W=BH_PX, d=img.data;
+  const p=frame/BH_FRAMES*2*Math.PI;
+  const y=(py+0.5)/W*2-1;
+  const jetMod=0.8+0.3*bhSin((Math.abs(y)-0.30)*26-6*p);
+  for(let px=0;px<W;px++){
+    const i=py*W+px, kind=S.kind[i];
+    if(!kind) continue;
+    const glow=S.glow[i];
+    let R=glow*0.55, G=glow*0.72, B=glow*1.0;
+    let alpha=Math.min(1,glow*1.2);
+    if(kind&3){
+      const logr=S.logr[i], theta=S.theta[i];
+      let gas=0;
+      if(kind&1){
+        let turb=0, turb2=0;
+        for(let k=0;k<BH_TURB.length;k++){ const c=BH_TURB[k];
+          turb+=c.w*bhSin(c.cl*logr+c.ct*theta+c.c0-c.cyc*p); }
+        for(let k=0;k<BH_TURB2.length;k++){ const c=BH_TURB2[k];
+          turb2+=c.w*bhSin(c.cl*logr+c.ct*theta+c.c0-c.cyc*p); }
+        gas=bhClip(0.55+0.60*turb+0.30*turb2,0.08,1.55)*
+          (0.86+0.14*bhSin(theta*46-logr*22-5*p));
+        const back=S.backF[i]*gas;
+        if(back>0){
+          R+=back*S.diskCol[i*3]/200; G+=back*S.diskCol[i*3+1]/200;
+          B+=back*S.diskCol[i*3+2]/200;
+          if(back>alpha) alpha=Math.min(1,back);
+        }
+      }
+      if(kind&2){
+        let lt=0; const loger=S.loger[i], ang=S.ang[i];
+        for(let k=0;k<BH_LENS_TURB.length;k++){ const c=BH_LENS_TURB[k];
+          lt+=c.w*bhSin(c.cl*loger+c.ct*ang+c.c0-c.cyc*p); }
+        const lb=S.lensBase[i]*(0.7+0.45*lt);
+        if(lb>0){
+          R+=lb*S.lensCol[i*3]/200; G+=lb*S.lensCol[i*3+1]/200;
+          B+=lb*S.lensCol[i*3+2]/200;
+          if(lb>alpha) alpha=Math.min(1,lb);
+        }
+      }
+      var frontGas=gas;
+    }
+    const shadow=S.shadow[i]/255;
+    if(shadow>0){
+      R*=1-shadow; G*=1-shadow; B*=1-shadow;
+      if(shadow>alpha) alpha=shadow;
+    }
+    const ring=S.ring[i];
+    if(ring>0){
+      R+=ring*1.057; G+=ring*1.164; B+=ring*1.25;
+      if(ring>alpha) alpha=Math.min(1,ring);
+    }
+    if(kind&1){
+      const front=S.frontF[i]*(frontGas||0);
+      if(front>0){
+        R+=front*S.diskCol[i*3]/200; G+=front*S.diskCol[i*3+1]/200;
+        B+=front*S.diskCol[i*3+2]/200;
+        if(front>alpha) alpha=Math.min(1,front);
+      }
+    }
+    if(kind&4){
+      const jm=S.jetBase[i]*jetMod;
+      if(jm>0){
+        R+=jm*0.55; G+=jm*0.75; B+=jm*1.0;
+        if(jm>alpha) alpha=Math.min(1,jm);
+      }
+    }
+    const o=i*4;
+    d[o]=Math.round((1-Math.exp(-Math.max(R,0)*1.30))*255);
+    d[o+1]=Math.round((1-Math.exp(-Math.max(G,0)*1.30))*255);
+    d[o+2]=Math.round((1-Math.exp(-Math.max(B,0)*1.30))*255);
+    d[o+3]=Math.round(bhClip(alpha,0,1)*255);
+  }
+}
+/* 生成スケジューラ: 起動直後は触らず、タップ直後・演出中・カウント中・
+   背景タブでは休む。1スライス6ms以内に区切るので回転・タップを塞がない */
+(function bhPrewarm(){
+  const target=REDUCED_MOTION?1:BH_FRAMES;
+  let stage='static', row=0, frame=0, img=null;
+  const schedule=delay=>setTimeout(step,delay);
+  const step=()=>{
+    if(bhGenDone) return;
+    const now=performance.now();
+    const busy=document.hidden||now-lastInteractAt<400||
+      game.birth||game.burst||game.grow||game.phase==='counting';
+    if(busy){ schedule(250); return; }
+    const t0=performance.now();
+    try{
+      if(stage==='static'&&!BH_ST) bhStaticInit();
+      while(performance.now()-t0<5){
+        if(stage==='static'){
+          for(let k=0;k<2&&row<BH_PX;k++,row++) bhStaticRow(row);
+          if(row>=BH_PX){ stage='frame'; row=0; }
+        }else{
+          if(!img) img=new ImageData(BH_PX,BH_PX);
+          for(let k=0;k<2&&row<BH_PX;k++,row++) bhFrameRow(frame,row,img);
+          if(row>=BH_PX){
+            const cv=document.createElement('canvas');
+            cv.width=cv.height=BH_PX;
+            const cctx=cv.getContext('2d');
+            cctx.putImageData(img,0,0);
+            /* 提案のブルーム近似: 縮小して拡大した像を加算する（生成時のみ） */
+            if(!bhPrewarm.tmp){
+              bhPrewarm.tmp=document.createElement('canvas');
+              bhPrewarm.tmp.width=bhPrewarm.tmp.height=44;
+            }
+            const tctx=bhPrewarm.tmp.getContext('2d');
+            tctx.clearRect(0,0,44,44);
+            tctx.drawImage(cv,0,0,44,44);
+            cctx.save();
+            cctx.globalCompositeOperation='lighter';
+            cctx.globalAlpha=0.52;
+            cctx.drawImage(bhPrewarm.tmp,0,0,BH_PX,BH_PX);
+            cctx.restore();
+            bhFrames[frame]=cv; bhReadyCount=frame+1;
+            bhStats.framesReady=bhReadyCount;
+            frame++; row=0; img=null;
+            if(frame>=target){
+              bhGenDone=true; BH_ST=null; /* 静的フィールド解放 */
+              const fdt=performance.now()-t0;
+              bhStats.slices++; bhStats.totalGenMs+=fdt;
+              if(fdt>bhStats.maxSliceMs) bhStats.maxSliceMs=fdt;
+              if(!$('game').classList.contains('hidden')) drawBoard();
+              return;
+            }
+          }
+        }
+      }
+    }catch(e){ bhGenDone=true; BH_ST=null; return; }
+    const dt=performance.now()-t0;
+    bhStats.slices++; bhStats.totalGenMs+=dt;
+    if(dt>bhStats.maxSliceMs) bhStats.maxSliceMs=dt;
+    schedule(16);
+  };
+  setTimeout(()=>schedule(0),650);
+})();
+/* スプライト未生成の間だけの簡易版（形と色はP3に寄せ、差し替えが目立たないように） */
+let bhFallbackSpr=null;
+function drawBhFallback(ctx,cx,cy,R){
+  if(!bhFallbackSpr){
+    bhFallbackSpr=document.createElement('canvas');
+    bhFallbackSpr.width=bhFallbackSpr.height=BH_PX;
+    const fx=bhFallbackSpr.getContext('2d');
+    fx.translate(BH_PX/2,BH_PX/2);
+    drawBhFallbackVector(fx,BH_PX/(2*BH_R));
+  }
+  const sz=2*BH_R*R;
+  ctx.drawImage(bhFallbackSpr,cx-sz/2,cy-sz/2,sz,sz);
+}
+function drawBhFallbackVector(ctx,R){
+  ctx.save();
+  /* ジェット */
+  [-1,1].forEach(sgn=>{
+    const g=ctx.createLinearGradient(0,sgn*R*0.55,0,sgn*R*1.25);
+    g.addColorStop(0,'rgba(150,195,255,0.28)');
+    g.addColorStop(1,'rgba(150,195,255,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(-R*0.035,sgn*R*0.55); ctx.lineTo(R*0.035,sgn*R*0.55);
+    ctx.lineTo(R*0.012,sgn*R*1.25); ctx.lineTo(-R*0.012,sgn*R*1.25);
+    ctx.closePath(); ctx.fill();
+  });
+  /* レンズ弧 */
+  ctx.lineCap='round';
+  ctx.shadowColor='rgba(180,215,255,0.85)'; ctx.shadowBlur=R*0.09;
+  ctx.beginPath(); ctx.ellipse(0,0,R*0.90,R*0.90,0,Math.PI*1.08,Math.PI*1.92);
+  ctx.strokeStyle='rgba(205,230,255,0.55)'; ctx.lineWidth=R*0.11; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0,0,R*0.90,R*0.90,0,Math.PI*0.12,Math.PI*0.88);
+  ctx.strokeStyle='rgba(160,195,255,0.28)'; ctx.lineWidth=R*0.08; ctx.stroke();
+  /* 円盤（奥） */
+  ctx.save(); ctx.rotate(-0.16); ctx.scale(1,0.23);
+  for(let k=0;k<4;k++){
+    ctx.beginPath(); ctx.ellipse(0,0,R*(1.45-k*0.18),R*(1.45-k*0.18),0,Math.PI,2*Math.PI);
+    ctx.strokeStyle='rgba(170,210,255,'+(0.10+k*0.07)+')';
+    ctx.lineWidth=R*0.11; ctx.stroke();
+  }
+  ctx.restore();
+  /* 影＋光子リング（左が明るい） */
+  ctx.beginPath(); ctx.arc(0,0,R*0.64,0,7); ctx.fillStyle='#000'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0,0,R*0.66,0,7);
+  ctx.strokeStyle='rgba(220,240,255,0.75)'; ctx.lineWidth=Math.max(1,R*0.022); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0,0,R*0.66,Math.PI*0.65,Math.PI*1.35);
+  ctx.strokeStyle='rgba(255,255,255,0.95)'; ctx.lineWidth=Math.max(1.4,R*0.035); ctx.stroke();
+  /* 円盤（手前、影の下部を横切る） */
+  ctx.save(); ctx.rotate(-0.16); ctx.scale(1,0.23);
+  for(let k=0;k<4;k++){
+    ctx.beginPath(); ctx.ellipse(0,0,R*(1.45-k*0.18),R*(1.45-k*0.18),0,0,Math.PI);
+    ctx.strokeStyle='rgba(195,225,255,'+(0.14+k*0.09)+')';
+    ctx.lineWidth=R*0.11; ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+function drawBlackHole(ctx,cell,now){
+  now=now||performance.now();
+  const cx=BX(cell.x), cy=BY(cell.y);
+  /* 対局中だけ時計を進める。カウント・結果・背景では静止画のまま */
+  if(game.phase==='playing'&&!document.hidden&&!REDUCED_MOTION&&bhLastNow)
+    bhClock+=Math.min(100,Math.max(0,now-bhLastNow));
+  bhLastNow=now;
+  /* 端・角では明るい部分が盤canvasで切れないよう少しだけ縮める */
+  const size=boardCv.clientWidth||300;
+  const fit=Math.max(0.82,Math.min(1,
+    (cx/boardScale)/1.52,((size-cx)/boardScale)/1.52,
+    (cy/boardScale)/1.02,((size-cy)/boardScale)/1.02));
+  if(bhReadyCount>0){
+    const idx=REDUCED_MOTION?0:
+      Math.floor(bhClock/BH_LOOP_MS*BH_FRAMES)%BH_FRAMES;
+    const spr=bhFrames[Math.min(idx,bhReadyCount-1)];
+    const sz=2*BH_R*boardScale*fit;
+    ctx.drawImage(spr,cx-sz/2,cy-sz/2,sz,sz);
+  }else{
+    drawBhFallback(ctx,cx,cy,boardScale*fit);
+  }
+}
 /* 銀河スプライトをアイドル時に先行生成し、配置・役成立の瞬間の引っかかりを防ぐ。
    ただし先行生成そのものがタイトル／回転の反応を悪くしていた（2026-12-28 梅田さん報告）ので、
    1回に1枚だけ・タップ直後とアニメーション中は休む・操作を最優先にする。 */
@@ -1263,7 +1603,8 @@ const REDUCED_MOTION=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduc
     if(!queue.length) return;
     const now=performance.now();
     const busy=document.hidden||now-lastInteractAt<600||now-lastStepAt<110||
-      (typeof rafId!=='undefined'&&rafId)||game.birth||game.burst||game.phase==='counting';
+      (typeof rafId!=='undefined'&&rafId)||game.birth||game.burst||game.phase==='counting'||
+      (bhReadyCount===0&&!bhGenDone); /* ブラックホール1コマ目を先に */
     if(busy){ schedule(300); return; }
     lastStepAt=now;
     queue.shift()();
@@ -1329,67 +1670,13 @@ function drawGentleBurst(d,now,envelope){
   bctx.restore();
 }
 
-/* ブラックホール（島の置き換え、2026-12-28 梅田さん指示）:
-   真っ黒な核＋光子リング＋傾いた降着円盤。円盤の光の粒がゆっくり回り、
-   重力レンズの弧が上下にかかる。置けないマスであることが一目で分かるよう、
-   子供銀河より大きく、盤の線より明るく描く。マスの中（半径0.84以内）に収める。 */
-function drawBlackHole(ctx,cell,now){
-  const cx=BX(cell.x), cy=BY(cell.y), R=boardScale;
-  const phase=REDUCED_MOTION?0.7:(now||performance.now())/2600;
-  ctx.save();
-  /* 外側の淡い光 */
-  let g=ctx.createRadialGradient(cx,cy,R*0.18,cx,cy,R*0.86);
-  g.addColorStop(0,'rgba(255,190,110,0.20)');
-  g.addColorStop(0.45,'rgba(170,120,255,0.10)');
-  g.addColorStop(1,'rgba(120,90,255,0)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R*0.86,0,7); ctx.fill();
-  ctx.translate(cx,cy); ctx.rotate(-0.30);
-  /* 降着円盤: 楕円の弧を重ね、明るい粒が回る */
-  const diskCols=['255,226,170','255,178,102','255,140,84','205,150,255','150,190,255'];
-  for(let ring=0;ring<5;ring++){
-    const rx=R*(0.80-ring*0.085), ry=rx*0.335;
-    ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,0,7);
-    ctx.strokeStyle='rgba('+diskCols[ring]+','+(0.16+ring*0.05)+')';
-    ctx.lineWidth=R*(0.055-ring*0.006); ctx.stroke();
-    for(let k=0;k<3;k++){
-      const a0=phase*(1.15-ring*0.11)+k*2.1+ring*0.9;
-      ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,a0,a0+1.15-ring*0.1);
-      ctx.strokeStyle='rgba('+diskCols[ring]+','+(0.55+ring*0.07)+')';
-      ctx.lineWidth=R*(0.045-ring*0.004); ctx.lineCap='round'; ctx.stroke();
-    }
-  }
-  ctx.rotate(0.30);
-  /* 重力レンズの弧（核の上下に回り込む円盤の像） */
-  ctx.beginPath(); ctx.ellipse(0,-R*0.05,R*0.40,R*0.40,0,Math.PI*1.08,Math.PI*1.92);
-  ctx.strokeStyle='rgba(255,205,140,0.75)'; ctx.lineWidth=R*0.045; ctx.lineCap='round'; ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(0,R*0.05,R*0.40,R*0.40,0,Math.PI*0.10,Math.PI*0.90);
-  ctx.strokeStyle='rgba(190,160,255,0.45)'; ctx.lineWidth=R*0.035; ctx.stroke();
-  /* 光子リング */
-  ctx.beginPath(); ctx.arc(0,0,R*0.305,0,7);
-  ctx.strokeStyle='rgba(255,240,205,0.95)'; ctx.lineWidth=R*0.035; ctx.stroke();
-  ctx.beginPath(); ctx.arc(0,0,R*0.335,0,7);
-  ctx.strokeStyle='rgba(255,170,90,0.45)'; ctx.lineWidth=R*0.05; ctx.stroke();
-  /* 真っ黒な核 */
-  g=ctx.createRadialGradient(0,0,R*0.05,0,0,R*0.29);
-  g.addColorStop(0,'#000000'); g.addColorStop(0.82,'#000000');
-  g.addColorStop(1,'rgba(20,8,28,0.92)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,R*0.29,0,7); ctx.fill();
-  /* 吸い込まれる星粒 */
-  for(let k=0;k<7;k++){
-    const t=((phase*0.55+k/7)%1), a=phase*2.2+k*2.4-t*2.6, rr=R*(0.84-t*0.48);
-    const x=Math.cos(a)*rr, y=Math.sin(a)*rr*0.62;
-    ctx.beginPath(); ctx.arc(x,y,R*0.020*(1-t*0.5),0,7);
-    ctx.fillStyle='rgba(255,240,210,'+(0.75*(1-t))+')'; ctx.fill();
-  }
-  ctx.restore();
-}
 let diasCacheKey=null,diasCache=null;
 let staticBoardCv=null,staticBoardKey='';
 function renderBoardBase(ctx,dias){
   CELLS.forEach(c=>{
     hexPath(ctx,BX(c.x),BY(c.y),boardScale*0.995);
     if(c.id===game.blackHole){
-      ctx.strokeStyle='rgba(255,205,150,0.55)'; ctx.lineWidth=1.3;
+      ctx.strokeStyle='rgba(165,205,255,0.55)'; ctx.lineWidth=1.3;
     }else{
       ctx.strokeStyle='rgba(95,120,175,0.38)'; ctx.lineWidth=1.1;
     }
@@ -1440,7 +1727,7 @@ function drawBoard(now){
   CELLS.forEach(c=>{
     hexPath(bctx,BX(c.x),BY(c.y),boardScale*0.995);
     if(c.id===game.blackHole){
-      bctx.strokeStyle='rgba(255,205,150,0.55)'; bctx.lineWidth=1.3;
+      bctx.strokeStyle='rgba(165,205,255,0.55)'; bctx.lineWidth=1.3;
     }else{
       bctx.strokeStyle='rgba(95,120,175,0.38)'; bctx.lineWidth=1.1;
     }
@@ -1528,12 +1815,13 @@ let rafId=null,lastDrawAt=0;
 function kickAnim(){
   if(rafId) return;
   const loop=now=>{
-    const animating=game.phase==='counting'||
-      (game.burst&&now<game.burst.until)||
+    if(document.hidden){ rafId=null; return; } /* 戻ったらvisibilitychangeで再開 */
+    /* カウント中はロープ演出側のrAFが描くので、ここでは重ねて描かない。
+       ブラックホールもカウント・結果では静止し、無駄に回り続けない */
+    const animating=(game.burst&&now<game.burst.until)||
       (game.birth&&now<game.birth.until)||
       (game.grow&&now<game.grow.until);
-    const bhSpin=!REDUCED_MOTION&&
-      (game.phase==='playing'||game.phase==='counting'||game.phase==='result');
+    const bhSpin=!REDUCED_MOTION&&game.phase==='playing';
     const need=animating||game.ghostCell||bhSpin;
     /* ゴーストの脈動だけの時は30fpsで十分。毎フレーム盤全体を描くと
        回転ボタンの反応まで重くなる（2026-12-28 反応改善） */
